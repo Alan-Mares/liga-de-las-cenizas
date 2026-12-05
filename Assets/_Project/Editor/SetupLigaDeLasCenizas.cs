@@ -150,6 +150,13 @@ public static class SetupLigaDeLasCenizas
         AssetDatabase.SaveAssets();
 
         // ---------- 5. Escenas ----------
+        // Se recargan los FighterData desde disco antes de construir
+        // las escenas, por si la referencia en memoria quedó destruida
+        // en una corrida anterior (ver CreateFighterPrefab).
+        kael = AssetDatabase.LoadAssetAtPath<FighterData>(FightersPath + "/Kael.asset") ?? kael;
+        mira = AssetDatabase.LoadAssetAtPath<FighterData>(FightersPath + "/Mira.asset") ?? mira;
+        ren = AssetDatabase.LoadAssetAtPath<FighterData>(FightersPath + "/Ren.asset") ?? ren;
+        Debug.Log("[Setup Liga] Prefabs listos, creando escenas...");
         List<FighterData> party = new List<FighterData> { kael, mira, ren };
         List<StoryNode> nodes = new List<StoryNode>
             { intro01, intro02, decision, vinculoKM, vinculoMR, vinculoKR, jefe };
@@ -320,8 +327,21 @@ public static class SetupLigaDeLasCenizas
 
         // El prefab queda asignado al FighterData (lo usa BattleManager
         // en SpawnFighter con data.prefab).
-        data.prefab = prefab;
-        EditorUtility.SetDirty(data);
+        // Se recarga el asset desde disco en vez de usar 'data' directamente:
+        // si el setup se corrió antes en Play mode, la referencia en memoria
+        // puede quedar destruida (MissingReferenceException) y abortar
+        // el setup antes de crear las escenas.
+        FighterData fresh = AssetDatabase.LoadAssetAtPath<FighterData>(
+            FightersPath + "/" + data.fighterId + ".asset");
+        if (fresh != null)
+        {
+            fresh.prefab = prefab;
+            EditorUtility.SetDirty(fresh);
+        }
+        else
+        {
+            Debug.LogWarning("[Setup Liga] No se pudo recargar FighterData " + data.fighterId + " para asignar el prefab.");
+        }
         return prefab;
     }
 
