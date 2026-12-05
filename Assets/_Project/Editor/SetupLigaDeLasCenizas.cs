@@ -384,6 +384,8 @@ public static class SetupLigaDeLasCenizas
         GameObject managers = new GameObject("Managers");
         GameManager gm = managers.AddComponent<GameManager>();
         StoryManager sm = managers.AddComponent<StoryManager>();
+        // Carga MainMenu al arrancar, si no Bootstrap se queda vacío.
+        managers.AddComponent<BootstrapLoader>();
         // No se añade AudioManager: no existe en el proyecto.
         // SaveSystem es una clase estática y no necesita componente.
 
