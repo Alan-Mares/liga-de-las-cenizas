@@ -3,15 +3,11 @@
 ## Mando (sí, ya funciona)
 
 Funciona con mando de Xbox, PlayStation y Switch Pro, por cable o Bluetooth,
-sin archivo .inputactions. Usa el Input System de Unity.
+sin paquete Input System. Usa el Input legacy de Unity, que ya viene
+incluido, así no hay problemas de versión.
 
 ### Para activarlo en Unity
-1. Instala el paquete **Input System** si no lo tienes:
-   `Window > Package Manager > Unity Registry > Input System > Install`.
-2. Ve a `Edit > Project Settings > Player > Configuration > Active Input Handler`
-   y ponlo en **Input System Package (New)** o en **Both**.
-   Si lo dejas en Input Manager (Old), el mando no se lee.
-3. Conecta el mando antes de pulsar Play. Unity lo detecta como `Gamepad`.
+No hay que instalar nada. Conecta el mando antes de pulsar Play.
 
 ### Mapeo de mando
 | Acción | Xbox | PlayStation | Switch |
