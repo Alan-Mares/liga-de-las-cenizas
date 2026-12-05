@@ -1,0 +1,55 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+public class HitboxManager : MonoBehaviour
+{
+    [Header("Referencias")]
+    [SerializeField] private FighterController owner;
+    [SerializeField] private Collider2D attackHitbox; // BoxCollider2D, IsTrigger = true
+
+    [Header("Daño actual")]
+    [SerializeField] private int currentDamage = 10;
+
+    private HashSet<FighterController> alreadyHit = new HashSet<FighterController>();
+
+    void Awake()
+    {
+        if (owner == null) owner = GetComponentInParent<FighterController>();
+        // La hitbox empieza apagada, solo se enciende en el frame del golpe
+        if (attackHitbox != null) attackHitbox.enabled = false;
+    }
+
+    // Animation Event: se llama en el frame activo del ataque
+    public void EnableHitbox()
+    {
+        alreadyHit.Clear();
+        attackHitbox.enabled = true;
+    }
+
+    // Animation Event con parámetro int, para ataques con distinto daño
+    public void EnableHitbox(int damage)
+    {
+        currentDamage = damage;
+        EnableHitbox();
+    }
+
+    // Animation Event: se llama al terminar el frame activo
+    public void DisableHitbox()
+    {
+        attackHitbox.enabled = false;
+    }
+
+    void OnTriggerEnter2D(Collider2D other)
+    {
+        if (!attackHitbox.enabled) return;
+        if (!other.CompareTag("Hurtbox")) return;
+
+        FighterController target = other.GetComponentInParent<FighterController>();
+        if (target == null || target == owner) return;
+        if (alreadyHit.Contains(target)) return;
+
+        alreadyHit.Add(target);
+        target.TakeDamage(currentDamage, owner.transform);
+        owner.AddSuperMeter(0.5f);
+    }
+}

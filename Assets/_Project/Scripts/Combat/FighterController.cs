@@ -1,0 +1,166 @@
+using UnityEngine;
+
+[RequireComponent(typeof(Rigidbody2D))]
+[RequireComponent(typeof(Animator))]
+public class FighterController : MonoBehaviour
+{
+    [Header("Referencias")]
+    [SerializeField] private Rigidbody2D rb;
+    [SerializeField] private Animator animator;
+    [SerializeField] private Transform groundCheck;
+    [SerializeField] private LayerMask groundLayer;
+    [SerializeField] private Transform opponent;
+
+    [Header("Movimiento")]
+    [SerializeField] private float moveSpeed = 6f;
+    [SerializeField] private float jumpForce = 13f;
+    [SerializeField] private float groundCheckRadius = 0.15f;
+
+    [Header("Escenario")]
+    [SerializeField] private float stageMinX = -8.5f;
+    [SerializeField] private float stageMaxX = 8.5f;
+
+    [Header("Stats")]
+    public FighterData data;
+    public int currentHealth;
+    public int superBars; // 0 a 3
+    public float ashMeter; // 0 a 100, comeback
+    public bool hasTeamSuper; // Viene de la historia, ver sección D
+    public bool isPlayerOne = true;
+
+    private float moveInput;
+    private bool isGrounded;
+    private bool facingRight = true;
+    private bool isAttacking;
+
+    // Lo llama BattleManager al iniciar el combate
+    public void InitFighter(FighterData fighterData, Transform opponentTransform, bool enableTeamSuper)
+    {
+        data = fighterData;
+        opponent = opponentTransform;
+        hasTeamSuper = enableTeamSuper;
+        currentHealth = data.maxHealth;
+        superBars = 0;
+        ashMeter = 0;
+        isGrounded = true;
+    }
+
+    void Update()
+    {
+        // Prototipo: Input legacy. En producción usa Input System con InputAction.
+        moveInput = isPlayerOne ? Input.GetAxisRaw("Horizontal") : Input.GetAxisRaw("Horizontal_P2");
+
+        isGrounded = Physics2D.OverlapCircle(groundCheck.position, groundCheckRadius, groundLayer);
+
+        AutoFace();
+
+        animator.SetFloat("Speed", Mathf.Abs(moveInput));
+        animator.SetBool("IsGrounded", isGrounded);
+
+        if (Input.GetButtonDown(isPlayerOne ? "Jump" : "Jump_P2") && isGrounded && !isAttacking)
+        {
+            Jump();
+        }
+
+        if (Input.GetButtonDown(isPlayerOne ? "Fire1" : "Fire1_P2") && !isAttacking)
+        {
+            animator.SetTrigger("LightAttack");
+        }
+
+        // Súper de equipo, solo si la historia lo desbloqueó
+        if (Input.GetButtonDown(isPlayerOne ? "Fire2" : "Fire2_P2"))
+        {
+            TryTeamSuper();
+        }
+    }
+
+    void FixedUpdate()
+    {
+        // Movimiento horizontal con Rigidbody2D
+        rb.linearVelocity = new Vector2(moveInput * moveSpeed, rb.linearVelocity.y);
+
+        // Límite del escenario, no salir de la pantalla
+        Vector2 clampedPos = rb.position;
+        clampedPos.x = Mathf.Clamp(clampedPos.x, stageMinX, stageMaxX);
+        rb.position = clampedPos;
+    }
+
+    void Jump()
+    {
+        rb.linearVelocity = new Vector2(rb.linearVelocity.x, jumpForce);
+        animator.SetTrigger("Jump");
+    }
+
+    // Gira automáticamente hacia el oponente, estilo KOF
+    void AutoFace()
+    {
+        if (opponent == null || isAttacking) return;
+
+        bool shouldFaceRight = opponent.position.x > transform.position.x;
+        if (shouldFaceRight != facingRight)
+        {
+            Flip();
+        }
+    }
+
+    void Flip()
+    {
+        facingRight = !facingRight;
+        Vector3 scale = transform.localScale;
+        scale.x *= -1;
+        transform.localScale = scale;
+    }
+
+    public void TryTeamSuper()
+    {
+        if (!hasTeamSuper) return;
+        if (superBars < 3) return;
+
+        superBars = 0;
+        animator.SetTrigger("TeamSuper");
+        Debug.Log($"{data.displayName} activa Súper de Equipo");
+    }
+
+    public void TakeDamage(int damage, Transform attacker)
+    {
+        // Aguante reduce un poco el daño
+        int finalDamage = Mathf.Max(1, damage - data.aguante / 2);
+        currentHealth -= finalDamage;
+
+        // Al recibir daño, se llena Ceniza para comeback
+        ashMeter = Mathf.Clamp(ashMeter + finalDamage * 0.15f, 0, 100);
+
+        animator.SetTrigger("Hurt");
+        Debug.Log($"{data.displayName} recibe {finalDamage}. Vida: {currentHealth}");
+
+        if (currentHealth <= 0)
+        {
+            currentHealth = 0;
+            animator.SetTrigger("KO");
+            // BattleManager detecta esto y cambia al siguiente personaje del equipo
+        }
+    }
+
+    public void AddSuperMeter(float amount)
+    {
+        // amount en barras, ej: 0.5 = media barra
+        superBars = Mathf.Clamp(superBars + (int)amount, 0, 3);
+    }
+
+    // Llamado por Animation Event al final del ataque
+    public void EndAttack()
+    {
+        isAttacking = false;
+    }
+
+    public void StartAttack()
+    {
+        isAttacking = true;
+    }
+
+    void OnDrawGizmosSelected()
+    {
+        if (groundCheck != null)
+            Gizmos.DrawWireSphere(groundCheck.position, groundCheckRadius);
+    }
+}
