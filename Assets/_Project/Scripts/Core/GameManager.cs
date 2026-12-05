@@ -88,6 +88,15 @@ public class GameManager : MonoBehaviour
 
     // ---- Guardado ----
 
+    public void NewGame()
+    {
+        storyFlags = new List<string>();
+        unlockedPerks = new List<string>();
+        currentParty = new List<FighterData>();
+        currentNodeId = "Intro_01";
+        SaveGame();
+    }
+
     public void SaveGame()
     {
         var data = new SaveData
