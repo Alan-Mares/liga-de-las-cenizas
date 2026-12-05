@@ -32,6 +32,12 @@ public class FighterController : MonoBehaviour
     private bool isGrounded;
     private bool facingRight = true;
     private bool isAttacking;
+    private FighterInput input;
+
+    void Awake()
+    {
+        input = new FighterInput(isPlayerOne);
+    }
 
     // Lo llama BattleManager al iniciar el combate
     public void InitFighter(FighterData fighterData, Transform opponentTransform, bool enableTeamSuper)
@@ -43,12 +49,14 @@ public class FighterController : MonoBehaviour
         superBars = 0;
         ashMeter = 0;
         isGrounded = true;
+        // Por si isPlayerOne cambió en el Inspector después de Awake
+        input = new FighterInput(isPlayerOne);
     }
 
     void Update()
     {
-        // Prototipo: Input legacy. En producción usa Input System con InputAction.
-        moveInput = isPlayerOne ? Input.GetAxisRaw("Horizontal") : Input.GetAxisRaw("Horizontal_P2");
+        // Teclado o mando, lo decide FighterInput: si hay mando, manda el mando.
+        moveInput = input.GetMove();
 
         isGrounded = Physics2D.OverlapCircle(groundCheck.position, groundCheckRadius, groundLayer);
 
@@ -57,18 +65,18 @@ public class FighterController : MonoBehaviour
         animator.SetFloat("Speed", Mathf.Abs(moveInput));
         animator.SetBool("IsGrounded", isGrounded);
 
-        if (Input.GetButtonDown(isPlayerOne ? "Jump" : "Jump_P2") && isGrounded && !isAttacking)
+        if (input.GetJumpDown() && isGrounded && !isAttacking)
         {
             Jump();
         }
 
-        if (Input.GetButtonDown(isPlayerOne ? "Fire1" : "Fire1_P2") && !isAttacking)
+        if (input.GetLightDown() && !isAttacking)
         {
             animator.SetTrigger("LightAttack");
         }
 
         // Súper de equipo, solo si la historia lo desbloqueó
-        if (Input.GetButtonDown(isPlayerOne ? "Fire2" : "Fire2_P2"))
+        if (input.GetSuperDown())
         {
             TryTeamSuper();
         }
