@@ -5,7 +5,7 @@ public class StoryManager : MonoBehaviour
 {
     public static StoryManager Instance;
 
-    [SerializeField] private List<StoryNode> allNodes; // Arrastrar en Inspector o cargar de Resources
+    [SerializeField] private List<StoryNode> allNodes = new List<StoryNode>(); // Arrastrar en Inspector o cargar de Resources
     private Dictionary<string, StoryNode> nodesById = new Dictionary<string, StoryNode>();
 
     public StoryNode currentNode;
@@ -23,9 +23,19 @@ public class StoryManager : MonoBehaviour
 
     void BuildDictionary()
     {
+        nodesById.Clear();
+        if (allNodes == null)
+        {
+            Debug.LogWarning("[StoryManager] allNodes es null, no hay nodos de historia asignados. Corre Liga de las Cenizas > Setup Completo.");
+            allNodes = new List<StoryNode>();
+            return;
+        }
         foreach (var node in allNodes)
+        {
+            if (node == null) continue;
             if (!nodesById.ContainsKey(node.nodeId))
                 nodesById.Add(node.nodeId, node);
+        }
     }
 
     public void StartNode(string nodeId)

@@ -943,6 +943,7 @@ public static class SetupLigaDeLasCenizas
     static void SetSerializedObjectList(SerializedObject so, string propertyName,
         List<Object> values)
     {
+        so.Update();
         SerializedProperty prop = so.FindProperty(propertyName);
         if (prop == null)
         {
