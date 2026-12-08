@@ -99,10 +99,19 @@ public class FighterInput
     public bool GetSuperDown()
     {
         if (GetPadButtonDown(PadButton.Super)) return true;
-        // P1: K (Súper de Equipo). P2: Fire2_P2.
+        // P1: P (poder). K ya no es el súper: K activa el apoyo (L).
         if (isPlayerOne)
-            return Input.GetKeyDown(KeyCode.K) || SafeGetButtonDown("Fire2");
+            return Input.GetKeyDown(KeyCode.P) || SafeGetButtonDown("Fire2");
         return SafeGetButtonDown("Fire2_P2");
+    }
+
+    // K: activar apoyo. Con 3 barras de súper, convierte esas
+    // barras en una carga de asistencia para usar con L.
+    public bool GetActivateAssistDown()
+    {
+        if (isPlayerOne)
+            return Input.GetKeyDown(KeyCode.K);
+        return false;
     }
 
     public bool GetAssistDown()

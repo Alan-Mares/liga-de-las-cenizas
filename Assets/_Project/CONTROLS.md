@@ -23,7 +23,7 @@ No hay que instalar nada. Conecta el mando antes de pulsar Play.
 - Si no hay mando, los dos usan teclado como antes.
 
 ### Teclado
-Jugador 1: WASD, A/D para moverse, W saltar, S agacharse, J ataque ligero, K Súper de Equipo, L Asistencia.
+Jugador 1: WASD, A/D para moverse, W saltar, S agacharse, J ataque ligero, U patada, I Advance Strike, K activar apoyo, P poder (Súper de Equipo), L Asistencia.
 Jugador 2: flechas para moverse, flecha arriba saltar, y los ejes `Horizontal_P2`, `Jump_P2`, `Fire1_P2`, `Fire2_P2`
 en `Project Settings > Input Manager`, como dice el SETUP.md.
 

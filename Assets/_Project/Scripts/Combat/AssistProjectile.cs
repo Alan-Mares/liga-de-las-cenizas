@@ -28,7 +28,7 @@ public class AssistProjectile : MonoBehaviour
         if (Mathf.Abs(target.transform.position.x - transform.position.x) < 0.6f &&
             Mathf.Abs(target.transform.position.y - transform.position.y) < 1.5f)
         {
-            target.TakeDamage(damage, attacker);
+            target.TakeDamage(damage, attacker, true);
             Destroy(gameObject);
         }
     }

@@ -86,18 +86,27 @@ public class FighterController : MonoBehaviour
         if (groundLayer == 0) groundLayer = LayerMask.GetMask("Default");
     }
 
-    // Lo llama BattleManager al iniciar el combate
-    public void InitFighter(FighterData fighterData, Transform opponentTransform, bool enableTeamSuper)
+    // Lo llama BattleManager al iniciar el combate. Con freshStart
+    // en false (el ganador sigue al siguiente round), conserva su
+    // vida y sus medidores y recupera un 25% de vida, como en KOF.
+    public void InitFighter(FighterData fighterData, Transform opponentTransform, bool enableTeamSuper, bool freshStart = true)
     {
         data = fighterData;
         opponent = opponentTransform;
         hasTeamSuper = enableTeamSuper;
-        currentHealth = data.maxHealth;
-        superBars = 0;
-        superMeter = 0f;
-        assistCharges = 1;
-        assistMeter = 0f;
-        ashMeter = 0;
+        if (freshStart)
+        {
+            currentHealth = data.maxHealth;
+            superBars = 0;
+            superMeter = 0f;
+            assistCharges = 1;
+            assistMeter = 0f;
+            ashMeter = 0;
+        }
+        else
+        {
+            currentHealth = Mathf.Min(data.maxHealth, currentHealth + data.maxHealth / 4);
+        }
         isGrounded = true;
         // Por si isPlayerOne cambió en el Inspector después de Awake
         input = new FighterInput(isPlayerOne);
@@ -214,7 +223,14 @@ public class FighterController : MonoBehaviour
                 TryAdvanceStrike();
             }
 
-            // Súper de equipo, solo si la historia lo desbloqueó
+            // K: activar apoyo. Con 3 barras de súper se gana una
+            // carga de asistencia para usar con L.
+            if (input.GetActivateAssistDown())
+            {
+                TryActivateAssist();
+            }
+
+            // Súper de equipo con P, solo si la historia lo desbloqueó
             if (input.GetSuperDown())
             {
                 TryTeamSuper();
@@ -248,6 +264,14 @@ public class FighterController : MonoBehaviour
         {
             aiBlockTimer = 0.5f;
             if (Random.value < 0.3f) TryAdvanceStrike();
+        }
+
+        // El bot también usa el poder y activa el apoyo cuando
+        // tiene las 3 barras llenas.
+        if (aiCooldown <= 0f && superBars >= 3)
+        {
+            if (hasTeamSuper && Random.value < 0.5f) TryTeamSuper();
+            else if (assistCharges < 3) TryActivateAssist();
         }
 
         if (aiBlockTimer > 0f)
@@ -420,6 +444,26 @@ public class FighterController : MonoBehaviour
         return true;
     }
 
+    // K activa el apoyo: con 3 barras de súper llenas, esas barras
+    // se convierten en una carga de asistencia para usar con L.
+    // El poder (Súper de Equipo) ya no va en K, va en P.
+    public void TryActivateAssist()
+    {
+        if (assistCharges >= 3)
+        {
+            Debug.Log("Ya tienes 3 asistencias guardadas.");
+            return;
+        }
+        if (superBars < 3)
+        {
+            Debug.Log($"Para activar el apoyo necesitas 3 barras de súper (tienes {superBars}/3). Pega para llenarlas.");
+            return;
+        }
+        SpendSuperMeter(3f);
+        assistCharges++;
+        Debug.Log($"{data.displayName} activó el apoyo: {assistCharges}/3. Pulsa L para usarlo.");
+    }
+
     public void TryTeamSuper()
     {
         if (!hasTeamSuper)
@@ -436,13 +480,18 @@ public class FighterController : MonoBehaviour
         superBars = 0;
         superMeter = 0f;
         if (HasAnimator() && HasTrigger("TeamSuper")) animator.SetTrigger("TeamSuper");
+        // El súper congela el juego un instante antes de salir,
+        // como en KOF, y es un especial (roza 1 de vida si se bloquea).
+        var bm = FindFirstObjectByType<BattleManager>();
+        if (bm != null) bm.HitStop(0.3f);
         // El súper sí hace daño visible al rival.
         var foe = opponent != null ? opponent.GetComponent<FighterController>() : null;
-        if (foe != null) foe.TakeDamage(200, transform);
+        if (foe != null) foe.TakeDamage(200, transform, true);
+        Debug.Log($"{data.displayName} activa Súper de Equipo");
         Debug.Log($"{data.displayName} activa Súper de Equipo");
     }
 
-    public void TakeDamage(int damage, Transform attacker)
+    public void TakeDamage(int damage, Transform attacker, bool isSpecial = false)
     {
         // Ya noqueado: no sigue bajando la vida bajo cero.
         if (isKO || currentHealth <= 0) return;
@@ -470,20 +519,50 @@ public class FighterController : MonoBehaviour
         bool holdingBack = isGrounded && ((facingRight && moveInput < 0f) || (!facingRight && moveInput > 0f));
         if (holdingBack)
         {
-            Debug.Log($"{data.displayName} bloquea el golpe.");
+            // Un especial bloqueado sí roza 1 de vida (chip damage,
+            // como en KOF). Un golpe normal bloqueado no quita nada.
+            if (isSpecial)
+            {
+                currentHealth = Mathf.Max(0, currentHealth - 1);
+                Debug.Log($"{data.displayName} bloquea el especial, pero le roza 1 de vida. Vida: {currentHealth}");
+                if (currentHealth <= 0) PlayKO();
+            }
+            else
+            {
+                Debug.Log($"{data.displayName} bloquea el golpe.");
+            }
             AddSuperMeter(0.25f);
             return;
         }
 
         // Aguante reduce un poco el daño
         int finalDamage = Mathf.Max(1, damage - data.aguante / 4);
-        currentHealth -= finalDamage;
+        currentHealth = Mathf.Max(0, currentHealth - finalDamage);
+
+        // La barra de súper también se llena al recibir daño.
+        AddSuperMeter(0.25f);
 
         // Al recibir daño, se llena Ceniza para comeback
         ashMeter = Mathf.Clamp(ashMeter + finalDamage * 0.15f, 0, 100);
 
         if (HasAnimator() && HasTrigger("Hurt")) animator.SetTrigger("Hurt");
         Debug.Log($"{data.displayName} recibe {finalDamage}. Vida: {currentHealth}");
+
+        // Que el golpe SE SIENTA: empuje hacia atrás, pausa de
+        // impacto (hitstop) y sacudida de cámara en golpes fuertes
+        // (patada, súper, Advance Strike). La patada empuja más.
+        bool strongHit = finalDamage >= 80;
+        if (rb != null && attacker != null)
+        {
+            float dir = transform.position.x >= attacker.position.x ? 1f : -1f;
+            rb.linearVelocity = new Vector2(dir * (strongHit ? 7f : 4f), strongHit ? 2f : 0.5f);
+        }
+        var bm = FindFirstObjectByType<BattleManager>();
+        if (bm != null)
+        {
+            bm.HitStop(strongHit ? 0.09f : 0.05f);
+            if (strongHit) bm.ShakeCamera(0.15f);
+        }
 
         if (currentHealth <= 0)
         {

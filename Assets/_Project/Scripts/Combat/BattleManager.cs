@@ -32,6 +32,8 @@ public class BattleManager : MonoBehaviour
     private BattleHUD hud;
     private float timer = 99f;
     private int round = 1;
+    private bool introActive;
+    private bool hitStopping;
 
     private int playerIndex;
     private int enemyIndex;
@@ -110,6 +112,65 @@ public class BattleManager : MonoBehaviour
             hud.SetRound(round);
             hud.SetTimer(timer);
         }
+
+        // Entrada estilo KOF XV: "ROUND 1" y luego "¡PELEA!".
+        // Nadie se mueve ni pega hasta que termina la entrada.
+        StartCoroutine(IntroSequence());
+    }
+
+    // Entrada de cada round: el texto en pantalla y la pausa
+    // antes de que empiece la pelea, como en los videos de KOF.
+    private IEnumerator IntroSequence()
+    {
+        introActive = true;
+        battleOver = true;
+        if (hud != null) hud.ShowKO($"ROUND {round}");
+        yield return new WaitForSeconds(1.2f);
+        if (hud != null) hud.ShowKO("¡PELEA!");
+        yield return new WaitForSeconds(0.6f);
+        if (hud != null) hud.ShowKO("");
+        battleOver = false;
+        introActive = false;
+    }
+
+    // Pausa de impacto: congela el juego unas centésimas para
+    // que cada golpe se sienta. La patada usa una pausa más larga.
+    public void HitStop(float seconds)
+    {
+        if (hitStopping) return;
+        StartCoroutine(HitStopCoroutine(seconds));
+    }
+
+    private IEnumerator HitStopCoroutine(float seconds)
+    {
+        hitStopping = true;
+        Time.timeScale = 0f;
+        yield return new WaitForSecondsRealtime(seconds);
+        Time.timeScale = 1f;
+        hitStopping = false;
+    }
+
+    // Sacudida de cámara en golpes fuertes (patada, súper).
+    public void ShakeCamera(float strength)
+    {
+        StartCoroutine(ShakeCameraCoroutine(strength));
+    }
+
+    private IEnumerator ShakeCameraCoroutine(float strength)
+    {
+        var cam = Camera.main;
+        if (cam == null) yield break;
+        Vector3 original = cam.transform.position;
+        float t = 0f;
+        while (t < 0.15f)
+        {
+            t += Time.unscaledDeltaTime;
+            cam.transform.position = original + new Vector3(
+                Random.Range(-strength, strength),
+                Random.Range(-strength, strength), 0f);
+            yield return null;
+        }
+        cam.transform.position = original;
     }
 
     static Transform CreateSpawn(string name, Vector3 pos)
@@ -280,6 +341,27 @@ public class BattleManager : MonoBehaviour
         {
             StartCoroutine(KOSequence(false));
         }
+
+        // El temporizador baja como en KOF: si se acaba el tiempo,
+        // pierde el que tenga menos vida.
+        if (!introActive && !koInProgress)
+        {
+            timer -= Time.deltaTime;
+            if (hud != null) hud.SetTimer(Mathf.Max(0f, timer));
+            if (timer <= 0f)
+            {
+                timer = 99f;
+                TimeUp();
+            }
+        }
+    }
+
+    void TimeUp()
+    {
+        if (koInProgress || battleOver) return;
+        bool playerOneLost = currentP1.currentHealth <= currentP2.currentHealth;
+        Debug.Log("¡Tiempo! Pierde el que tenía menos vida.");
+        StartCoroutine(KOSequence(playerOneLost));
     }
 
     // Final estilo KOF: el perdedor cae con animación KO, sale
@@ -312,9 +394,12 @@ public class BattleManager : MonoBehaviour
             Destroy(currentP1.gameObject);
             currentP1 = SpawnFighter(playerTeam[playerIndex], spawnP1, true, currentP2.transform);
             currentP1.InitFighter(playerTeam[playerIndex], currentP2.transform, hasTeamSuper);
-            currentP2.InitFighter(enemyTeam[enemyIndex], currentP1.transform, false);
+            currentP2.InitFighter(enemyTeam[enemyIndex], currentP1.transform, false, false);
             Debug.Log($"Entra {playerTeam[playerIndex].displayName} por el jugador.");
             if (hud != null) hud.SetMaxHealth(currentP1, true);
+            round++;
+            if (hud != null) hud.SetRound(round);
+            StartCoroutine(IntroSequence());
         }
         else
         {
@@ -328,9 +413,12 @@ public class BattleManager : MonoBehaviour
             Destroy(currentP2.gameObject);
             currentP2 = SpawnFighter(enemyTeam[enemyIndex], spawnP2, false, currentP1.transform);
             currentP2.InitFighter(enemyTeam[enemyIndex], currentP1.transform, false);
-            currentP1.InitFighter(playerTeam[playerIndex], currentP2.transform, hasTeamSuper);
+            currentP1.InitFighter(playerTeam[playerIndex], currentP2.transform, hasTeamSuper, false);
             Debug.Log($"Entra {enemyTeam[enemyIndex].displayName} por el enemigo.");
             if (hud != null) hud.SetMaxHealth(currentP2, false);
+            round++;
+            if (hud != null) hud.SetRound(round);
+            StartCoroutine(IntroSequence());
         }
     }
 

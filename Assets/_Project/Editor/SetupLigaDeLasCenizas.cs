@@ -487,11 +487,8 @@ public static class SetupLigaDeLasCenizas
             new Vector2(420f, 0f), new Vector2(320f, 80f));
 
         // MapUI.nodes es privado con [SerializeField]: se rellena con
-        // SerializedObject. Los botones quedan registrados en el array
-        // (MapUI.Start los muestra u oculta según el flag).
-        // El onClick no se conecta aquí: MapUI.OnNodeClicked(string, bool)
-        // tiene 2 parámetros y Button.onClick solo admite métodos de
-        // 0 o 1 parámetro (ver SETUP.md, paso manual).
+        // SerializedObject. MapUI.Start conecta cada botón con su
+        // nodo y los muestra u oculta según el flag.
         SerializedObject mapSO = new SerializedObject(mapUI);
         SerializedProperty nodesProp = mapSO.FindProperty("nodes");
         nodesProp.arraySize = 3;
@@ -721,7 +718,7 @@ public static class SetupLigaDeLasCenizas
             new Vector2(0f, 80f), new Vector2(600f, 100f));
         koText.gameObject.SetActive(false);
         CreateText(canvas.transform, "HintText",
-            "P1: A/D moverse - W saltar - S agacharse - J puño - U patada - I Advance Strike - K Súper - L Asistencia", 20,
+            "P1: A/D moverse - W saltar - S agacharse - J puño - U patada - I Advance Strike - K activar apoyo - P poder - L Asistencia", 20,
             new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
             new Vector2(0f, 25f), new Vector2(1100f, 28f));
 

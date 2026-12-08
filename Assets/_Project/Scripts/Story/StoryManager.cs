@@ -107,6 +107,8 @@ public class StoryManager : MonoBehaviour
         if (nodesById.TryGetValue(nodeId, out var node))
         {
             currentNode = node;
+            // DialogueUI.Start lee este id al cargar la escena.
+            if (GameManager.Instance != null) GameManager.Instance.currentNodeId = nodeId;
             // DialogueUI lo muestra
             var dialogueUI = FindObjectOfType<DialogueUI>();
             if (dialogueUI != null) dialogueUI.ShowNode(node);
