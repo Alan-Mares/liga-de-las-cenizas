@@ -114,7 +114,7 @@ public class DialogueUI : MonoBehaviour
         textRT.anchorMax = Vector2.one;
         textRT.offsetMin = Vector2.zero;
         textRT.offsetMax = Vector2.zero;
-        var tmp = textGO.AddComponent<TMP_Text>();
+        var tmp = textGO.AddComponent<TextMeshProUGUI>();
         tmp.fontSize = 24;
         tmp.alignment = TMPro.TextAlignmentOptions.Center;
         tmp.color = Color.white;
