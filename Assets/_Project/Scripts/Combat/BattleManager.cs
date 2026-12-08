@@ -105,6 +105,17 @@ public class BattleManager : MonoBehaviour
 
     static FighterData CreateFallbackFighter(string id, int maxHealth, int fuerza, int tecnica, int aguante)
     {
+        // Primero intenta cargar el FighterData real del proyecto
+        // (creado por Setup Completo en Resources/Fighters). Ese
+        // trae prefab y AnimatorController, así el luchador ya no
+        // es un cuadro de color. Solo si no existe, crea uno en
+        // memoria.
+        var real = Resources.Load<FighterData>($"Fighters/{id}");
+        if (real != null)
+        {
+            Debug.Log($"[BattleManager] {id} cargado desde Resources/Fighters, prefab: {(real.prefab != null ? "sí" : "no")}.");
+            return real;
+        }
         var data = ScriptableObject.CreateInstance<FighterData>();
         data.fighterId = id;
         data.displayName = id;

@@ -197,7 +197,7 @@ public class FighterController : MonoBehaviour
     public void TakeDamage(int damage, Transform attacker)
     {
         // Aguante reduce un poco el daño
-        int finalDamage = Mathf.Max(1, damage - data.aguante / 2);
+        int finalDamage = Mathf.Max(1, damage - data.aguante / 4);
         currentHealth -= finalDamage;
 
         // Al recibir daño, se llena Ceniza para comeback

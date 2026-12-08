@@ -20,9 +20,13 @@ public class HitboxManager : MonoBehaviour
         if (attackHitbox != null) attackHitbox.enabled = false;
     }
 
-    // Animation Event: se llama en el frame activo del ataque
+    // Animation Event: se llama en el frame activo del ataque.
+    // El daño escala con la Fuerza del que ataca: antes eran 10
+    // fijos y con el Aguante del rival quedaban solo 3 por golpe.
     public void EnableHitbox()
     {
+        if (owner != null && owner.data != null)
+            currentDamage = 20 + owner.data.fuerza * 4;
         alreadyHit.Clear();
         attackHitbox.enabled = true;
     }

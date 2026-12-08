@@ -43,7 +43,10 @@ using UnityEngine.UI;
 public static class SetupLigaDeLasCenizas
 {
     // ---------- Rutas ----------
-    const string FightersPath = "Assets/_Project/ScriptableObjects/Fighters";
+    // FighterData van en Resources: BattleManager los carga en
+    // runtime con Resources.Load, porque las listas de la escena
+    // Battle no se guardaban y el equipo quedaba vacío.
+    const string FightersPath = "Assets/Resources/Fighters";
     const string PerksPath = "Assets/_Project/ScriptableObjects/Perks";
     const string NodesPath = "Assets/_Project/ScriptableObjects/StoryNodes";
     const string FighterPrefabsPath = "Assets/_Project/Prefabs/Fighters";

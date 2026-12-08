@@ -29,7 +29,8 @@ using UnityEngine;
 public static class SetupAnimators
 {
     const string AnimationsPath = "Assets/_Project/Animations";
-    const string FightersDataPath = "Assets/_Project/ScriptableObjects/Fighters";
+    const string FightersDataPath = "Assets/Resources/Fighters";
+    const string FightersDataPathOld = "Assets/_Project/ScriptableObjects/Fighters";
     const int Cell = 64;
 
     static readonly string[] FighterNames = { "Kael", "Mira", "Ren" };
@@ -263,16 +264,21 @@ public static class SetupAnimators
 
     static void AssignToFighterData(string fighter, AnimatorController controller)
     {
-        foreach (string guid in AssetDatabase.FindAssets("t:FighterData", new[] { FightersDataPath }))
+        // Busca en la ruta nueva (Resources) y en la vieja, por si
+        // el usuario aún no ha vuelto a correr Setup Completo.
+        foreach (string searchPath in new[] { FightersDataPath, FightersDataPathOld })
         {
-            string path = AssetDatabase.GUIDToAssetPath(guid);
-            var data = AssetDatabase.LoadAssetAtPath<FighterData>(path);
-            if (data != null && data.fighterId == fighter)
+            foreach (string guid in AssetDatabase.FindAssets("t:FighterData", new[] { searchPath }))
             {
-                data.animatorController = controller;
-                EditorUtility.SetDirty(data);
-                Debug.Log($"[Setup Liga] {fighter}: controller asignado en {path}.");
-                return;
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                var data = AssetDatabase.LoadAssetAtPath<FighterData>(path);
+                if (data != null && data.fighterId == fighter)
+                {
+                    data.animatorController = controller;
+                    EditorUtility.SetDirty(data);
+                    Debug.Log($"[Setup Liga] {fighter}: controller asignado en {path}.");
+                    return;
+                }
             }
         }
         Debug.LogWarning($"[Setup Liga] {fighter}: no se encontró su FighterData en {FightersDataPath}; " +
