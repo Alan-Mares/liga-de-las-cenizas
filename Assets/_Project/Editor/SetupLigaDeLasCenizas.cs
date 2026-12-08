@@ -156,6 +156,16 @@ public static class SetupLigaDeLasCenizas
         kael = AssetDatabase.LoadAssetAtPath<FighterData>(FightersPath + "/Kael.asset") ?? kael;
         mira = AssetDatabase.LoadAssetAtPath<FighterData>(FightersPath + "/Mira.asset") ?? mira;
         ren = AssetDatabase.LoadAssetAtPath<FighterData>(FightersPath + "/Ren.asset") ?? ren;
+        // Lo mismo con los StoryNode: si se usan las referencias en
+        // memoria, llegan destruidas a BuildBootstrap y allNodes queda
+        // vacío (0 nodos cargados en Play). Se recargan desde disco.
+        intro01 = AssetDatabase.LoadAssetAtPath<StoryNode>(NodesPath + "/Intro_01.asset") ?? intro01;
+        intro02 = AssetDatabase.LoadAssetAtPath<StoryNode>(NodesPath + "/Intro_02.asset") ?? intro02;
+        decision = AssetDatabase.LoadAssetAtPath<StoryNode>(NodesPath + "/Decision_Rival.asset") ?? decision;
+        vinculoKM = AssetDatabase.LoadAssetAtPath<StoryNode>(NodesPath + "/Vinculo_Kael_Mira.asset") ?? vinculoKM;
+        vinculoMR = AssetDatabase.LoadAssetAtPath<StoryNode>(NodesPath + "/Vinculo_Mira_Ren.asset") ?? vinculoMR;
+        vinculoKR = AssetDatabase.LoadAssetAtPath<StoryNode>(NodesPath + "/Vinculo_Kael_Ren.asset") ?? vinculoKR;
+        jefe = AssetDatabase.LoadAssetAtPath<StoryNode>(NodesPath + "/Jefe_Final.asset") ?? jefe;
         Debug.Log("[Setup Liga] Prefabs listos, creando escenas...");
         List<FighterData> party = new List<FighterData> { kael, mira, ren };
         List<StoryNode> nodes = new List<StoryNode>
