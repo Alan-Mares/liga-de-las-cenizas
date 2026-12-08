@@ -43,8 +43,12 @@ public class FighterController : MonoBehaviour
     // arco, no una patada, así que la patada lleva una pierna
     // extendida que se ve al patear (como en KOF 2002: la pierna
     // sale, se queda extendida y vuelve). Sin esto el pie no se mueve.
+    // Es una pierna DE VERDAD: muslo largo y un pie con zapato claro
+    // en la punta. La versión anterior era una barrita oscura y fina
+    // que no se veía contra la arena.
     private GameObject kickLeg;
     private SpriteRenderer kickLegSR;
+    private SpriteRenderer kickFootSR;
     private float kickVisualTimer;
     private float kickVisualDuration;
     // Aturdimiento al recibir un golpe: la patada aturde más que
@@ -81,19 +85,37 @@ public class FighterController : MonoBehaviour
         input = new FighterInput(isPlayerOne);
         // Pierna de la patada, hija del luchador: se gira sola al
         // girar el luchador (localScale.x = -1 al mirar a la izquierda).
-        kickLeg = new GameObject("KickLeg");
+        // Muslo de 1.4 unidades a la altura de la cadera, con un pie
+        // con zapato blanco en la punta, para que la patada se lea
+        // como patada y no como un palo oscuro contra la arena.
+        kickLeg = new GameObject("KickVisual");
         kickLeg.transform.SetParent(transform);
-        kickLeg.transform.localPosition = new Vector3(0.15f, 0.55f, 0f);
-        kickLeg.transform.localRotation = Quaternion.Euler(0f, 0f, -12f);
-        var legTex = new Texture2D(16, 16);
-        var legPx = new Color[256];
+        kickLeg.transform.localPosition = new Vector3(0.1f, 1.0f, 0f);
+        kickLeg.transform.localRotation = Quaternion.Euler(0f, 0f, -8f);
+        var legTex = new Texture2D(32, 8);
+        var legPx = new Color[32 * 8];
         for (int i = 0; i < legPx.Length; i++) legPx[i] = Color.white;
         legTex.SetPixels(legPx);
         legTex.Apply();
-        kickLegSR = kickLeg.AddComponent<SpriteRenderer>();
-        kickLegSR.sprite = Sprite.Create(legTex, new Rect(0, 0, 16, 16), new Vector2(0f, 0.5f), 16f);
+        var legGO = new GameObject("KickLeg");
+        legGO.transform.SetParent(kickLeg.transform);
+        legGO.transform.localPosition = Vector3.zero;
+        kickLegSR = legGO.AddComponent<SpriteRenderer>();
+        kickLegSR.sprite = Sprite.Create(legTex, new Rect(0, 0, 32, 8), new Vector2(0f, 0.5f), 16f);
         kickLegSR.sortingOrder = 1;
-        kickLeg.transform.localScale = new Vector3(0f, 0.22f, 1f);
+        legGO.transform.localScale = new Vector3(0f, 0.6f, 1f);
+        var footTex = new Texture2D(8, 8);
+        var footPx = new Color[64];
+        for (int i = 0; i < footPx.Length; i++) footPx[i] = Color.white;
+        footTex.SetPixels(footPx);
+        footTex.Apply();
+        var footGO = new GameObject("KickFoot");
+        footGO.transform.SetParent(kickLeg.transform);
+        footGO.transform.localPosition = Vector3.zero;
+        kickFootSR = footGO.AddComponent<SpriteRenderer>();
+        kickFootSR.sprite = Sprite.Create(footTex, new Rect(0, 0, 8, 8), new Vector2(0f, 0.5f), 16f);
+        kickFootSR.sortingOrder = 2;
+        footGO.transform.localScale = new Vector3(0.9f, 0.7f, 1f);
         kickLeg.SetActive(false);
         // Si las referencias no quedaron asignadas en el prefab
         // (el setup no las guardó), se resuelven solas en runtime.
@@ -145,6 +167,9 @@ public class FighterController : MonoBehaviour
                 : data.fighterId == "Ren" ? new Color(0.3f, 0.2f, 0.12f)
                 : new Color(data.tint.r * 0.55f, data.tint.g * 0.55f, data.tint.b * 0.55f);
             kickLegSR.color = leg;
+            // Zapato blanco para que el pie se distinga del muslo
+            // y de la arena oscura.
+            if (kickFootSR != null) kickFootSR.color = Color.white;
         }
         // Por si isPlayerOne cambió en el Inspector después de Awake
         input = new FighterInput(isPlayerOne);
@@ -179,7 +204,8 @@ public class FighterController : MonoBehaviour
         }
 
         // Animación de la pierna en la patada: sale rápido, se queda
-        // extendida un momento y vuelve.
+        // extendida un momento y vuelve. La pierna mide 1.4 unidades
+        // y el pie va pegado a la punta, siguiéndola.
         if (kickVisualTimer > 0f)
         {
             kickVisualTimer -= Time.deltaTime;
@@ -188,7 +214,11 @@ public class FighterController : MonoBehaviour
             if (kickLeg != null)
             {
                 if (!kickLeg.activeSelf) kickLeg.SetActive(true);
-                kickLeg.transform.localScale = new Vector3(0.95f * ext, 0.22f, 1f);
+                float legLen = 1.4f * ext;
+                if (kickLegSR != null)
+                    kickLegSR.transform.localScale = new Vector3(0.7f * ext, 0.6f, 1f);
+                if (kickFootSR != null)
+                    kickFootSR.transform.localPosition = new Vector3(legLen, 0f, 0f);
             }
         }
         else if (kickLeg != null && kickLeg.activeSelf)
@@ -437,8 +467,14 @@ public class FighterController : MonoBehaviour
         // en KOF 2002. El puño no hace esto.
         if (trigger == "Kick")
         {
-            kickVisualTimer = duration;
-            kickVisualDuration = duration;
+            // La patada se ve más tiempo que el daño (0.45s contra
+            // 0.3s), para que se alcance a ver la pierna y el pie.
+            kickVisualTimer = 0.45f;
+            kickVisualDuration = 0.45f;
+            // De pie o en el aire sale a la altura de la cadera;
+            // agachado sale baja, como patada baja de KOF.
+            if (kickLeg != null)
+                kickLeg.transform.localPosition = new Vector3(0.1f, IsCrouchingNow() ? 0.5f : 1.0f, 0f);
             if (isGrounded && rb != null)
                 rb.linearVelocity = new Vector2((facingRight ? 1f : -1f) * 2.5f, rb.linearVelocity.y);
         }
