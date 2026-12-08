@@ -715,8 +715,13 @@ public static class SetupLigaDeLasCenizas
         TextMeshProUGUI roundText = CreateText(canvas.transform, "RoundText", "ROUND 1", 24,
             new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
             new Vector2(0f, -90f), new Vector2(240f, 32f));
+        // Texto grande de final estilo KOF: K.O., VICTORIA, DERROTA.
+        TextMeshProUGUI koText = CreateText(canvas.transform, "KOText", "", 72,
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(0f, 80f), new Vector2(600f, 100f));
+        koText.gameObject.SetActive(false);
         CreateText(canvas.transform, "HintText",
-            "P1: A/D moverse - W saltar - S agacharse - J puño - U patada - K Súper - L Asistencia", 20,
+            "P1: A/D moverse - W saltar - S agacharse - J puño - U patada - I Advance Strike - K Súper - L Asistencia", 20,
             new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
             new Vector2(0f, 25f), new Vector2(1100f, 28f));
 
@@ -736,6 +741,7 @@ public static class SetupLigaDeLasCenizas
         hudSO.FindProperty("superBarsTextP2").objectReferenceValue = superP2;
         hudSO.FindProperty("timerText").objectReferenceValue = timerText;
         hudSO.FindProperty("roundText").objectReferenceValue = roundText;
+        hudSO.FindProperty("koText").objectReferenceValue = koText;
         hudSO.ApplyModifiedProperties();
 
         EditorSceneManager.MarkSceneDirty(scene);

@@ -70,6 +70,14 @@ public class FighterInput
         return Input.GetKeyDown(KeyCode.UpArrow);
     }
 
+    public bool GetAdvanceDown()
+    {
+        // P1: I (Advance Strike, como en KOF XV). P2: Control derecho.
+        if (isPlayerOne)
+            return Input.GetKeyDown(KeyCode.I);
+        return Input.GetKeyDown(KeyCode.RightControl);
+    }
+
     public bool GetKickDown()
     {
         if (GetPadButtonDown(PadButton.Light)) return false; // en mando, J/U es el mismo botón

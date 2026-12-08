@@ -32,6 +32,12 @@ public class FighterController : MonoBehaviour
     public float ashMeter; // 0 a 100, comeback
     public bool hasTeamSuper; // Viene de la historia, ver sección D
     public bool isPlayerOne = true;
+    public bool useAI; // P2: el bot pelea solo (ataca, bloquea, salta)
+    public bool isKO;
+    public bool IsAttacking => isAttacking;
+    // Advance Strike (KOF XV): contraataque que absorbe golpes.
+    public bool advanceStrikeActive;
+    private float advanceTimer;
 
     private float moveInput;
     private bool isGrounded;
@@ -40,6 +46,9 @@ public class FighterController : MonoBehaviour
     private int jumpCount;
     private const int MaxJumps = 2; // Doble salto, no más.
     private FighterInput input;
+    private float aiCooldown;
+    private float aiBlockTimer;
+    private bool aiCrouch;
 
     bool HasAnimator()
     {
@@ -94,10 +103,43 @@ public class FighterController : MonoBehaviour
         input = new FighterInput(isPlayerOne);
     }
 
+    public void PlayKO()
+    {
+        isKO = true;
+        isAttacking = false;
+        if (rb != null) rb.linearVelocity = Vector2.zero;
+        if (HasAnimator() && HasTrigger("KO")) animator.SetTrigger("KO");
+    }
+
+    public void PlayVictory()
+    {
+        isAttacking = false;
+        if (rb != null) rb.linearVelocity = Vector2.zero;
+        if (HasAnimator() && HasTrigger("Victory")) animator.SetTrigger("Victory");
+    }
+
     void Update()
     {
-        // Teclado o mando, lo decide FighterInput: si hay mando, manda el mando.
-        moveInput = input.GetMove();
+        if (isKO) return;
+        // Cuando la pelea terminó, nadie se mueve ni pega más.
+        var bm = FindFirstObjectByType<BattleManager>();
+        if (bm != null && bm.battleOver) return;
+
+        if (advanceStrikeActive)
+        {
+            advanceTimer -= Time.deltaTime;
+            if (advanceTimer <= 0f) advanceStrikeActive = false;
+        }
+
+        if (useAI)
+        {
+            DecideAI();
+        }
+        else
+        {
+            // Teclado o mando, lo decide FighterInput: si hay mando, manda el mando.
+            moveInput = input.GetMove();
+        }
 
         // El GroundCheck estaba detectando el propio collider del
         // luchador, así que isGrounded siempre era true y el salto
@@ -114,9 +156,16 @@ public class FighterController : MonoBehaviour
         }
         if (isGrounded) jumpCount = 0;
 
-        // Agacharse: S en P1, flecha abajo en P2. No te mueves ni saltas agachado.
-        bool isCrouching = input.GetCrouch() && isGrounded && !isAttacking;
+        // Agacharse: S en P1, flecha abajo en P2. El bot se agacha a veces.
+        bool isCrouching = (useAI ? aiCrouch : input.GetCrouch()) && isGrounded && !isAttacking;
         if (isCrouching) moveInput = 0f;
+
+        // Bloqueo: si el rival está pegando y se sostiene hacia
+        // atrás, se ve la pose de bloqueo.
+        var foe = opponent != null ? opponent.GetComponent<FighterController>() : null;
+        bool holdingBack = isGrounded && ((facingRight && moveInput < 0f) || (!facingRight && moveInput > 0f));
+        if (holdingBack && foe != null && foe.IsAttacking && HasAnimator() && HasTrigger("Block"))
+            animator.SetTrigger("Block");
 
         // Agacharse se tiene que ver: no hay clip de agacharse,
         // así que se baja la altura del personaje mientras se agacha.
@@ -138,34 +187,111 @@ public class FighterController : MonoBehaviour
             animator.SetBool("IsCrouching", isCrouching);
         }
 
-        if (input.GetJumpDown() && jumpCount < MaxJumps && !isAttacking && !isCrouching)
+        // Humano: salto, puño, patada, súper y asistencia.
+        if (!useAI)
         {
-            Jump();
+            if (input.GetJumpDown() && jumpCount < MaxJumps && !isAttacking && !isCrouching)
+            {
+                Jump();
+            }
+
+            if (input.GetLightDown() && !isAttacking)
+            {
+                LightAttack();
+            }
+
+            // Patada (U): más daño y más alcance que el puño, y vale
+            // de pie, agachado y en el aire, igual que el puño.
+            if (input.GetKickDown() && !isAttacking)
+            {
+                KickAttack();
+            }
+
+            // Advance Strike (I): contraataque de KOF XV, cuesta media
+            // barra de súper. El bot lo usa a veces al cubrirse.
+            if (input.GetAdvanceDown())
+            {
+                TryAdvanceStrike();
+            }
+
+            // Súper de equipo, solo si la historia lo desbloqueó
+            if (input.GetSuperDown())
+            {
+                TryTeamSuper();
+            }
+
+            // Asistencia (L): nadie la llamaba, por eso no hacía nada.
+            if (input.GetAssistDown())
+            {
+                var bm2 = FindFirstObjectByType<BattleManager>();
+                if (bm2 != null) bm2.CallAssist();
+            }
+        }
+    }
+
+    // El bot (P2): se acerca, pega cuando está cerca, salta a
+    // veces, se agacha a veces y se cubre si el rival está pegando.
+    void DecideAI()
+    {
+        if (opponent == null || isAttacking) { moveInput = 0f; return; }
+
+        float dist = Mathf.Abs(opponent.position.x - transform.position.x);
+        var foe = opponent.GetComponent<FighterController>();
+        bool foeAttacking = foe != null && foe.IsAttacking;
+
+        aiCooldown -= Time.deltaTime;
+        aiBlockTimer -= Time.deltaTime;
+
+        // Defenderse: si el rival pega cerca, cubrirse un rato, y a
+        // veces responder con Advance Strike.
+        if (foeAttacking && dist < 2.2f && aiBlockTimer <= 0f && Random.value < 0.5f)
+        {
+            aiBlockTimer = 0.5f;
+            if (Random.value < 0.3f) TryAdvanceStrike();
         }
 
-        if (input.GetLightDown() && !isAttacking)
+        if (aiBlockTimer > 0f)
         {
-            LightAttack();
+            // Hacia atrás = bloquear.
+            moveInput = facingRight ? -1f : 1f;
+            aiCrouch = false;
+            return;
         }
 
-        // Patada (U): más daño y más alcance que el puño, y vale
-        // de pie, agachado y en el aire, igual que el puño.
-        if (input.GetKickDown() && !isAttacking)
+        aiCrouch = false;
+        if (dist > 1.6f)
         {
-            KickAttack();
+            moveInput = opponent.position.x > transform.position.x ? 1f : -1f;
+            if (dist > 4f && isGrounded && Random.value < 0.01f && jumpCount < MaxJumps)
+                Jump();
         }
-
-        // Súper de equipo, solo si la historia lo desbloqueó
-        if (input.GetSuperDown())
+        else
         {
-            TryTeamSuper();
-        }
-
-        // Asistencia (L): nadie la llamaba, por eso no hacía nada.
-        if (input.GetAssistDown())
-        {
-            var bm = FindFirstObjectByType<BattleManager>();
-            if (bm != null) bm.CallAssist();
+            moveInput = 0f;
+            if (aiCooldown <= 0f)
+            {
+                aiCooldown = Random.Range(0.7f, 1.4f);
+                // A veces agachado, a veces en el aire, a veces de pie.
+                if (Random.value < 0.2f && isGrounded)
+                {
+                    aiCrouch = true;
+                    if (Random.value < 0.5f) LightAttack(); else KickAttack();
+                    aiCrouch = false;
+                }
+                else if (Random.value < 0.15f && jumpCount < MaxJumps)
+                {
+                    Jump();
+                    LightAttack();
+                }
+                else if (Random.value < 0.5f)
+                {
+                    LightAttack();
+                }
+                else
+                {
+                    KickAttack();
+                }
+            }
         }
     }
 
@@ -194,7 +320,7 @@ public class FighterController : MonoBehaviour
     {
         jumpCount++;
         rb.linearVelocity = new Vector2(rb.linearVelocity.x, jumpForce);
-        if (HasAnimator()) animator.SetTrigger("Jump");
+        if (HasAnimator() && HasTrigger("Jump")) animator.SetTrigger("Jump");
     }
 
     void LightAttack()
@@ -212,13 +338,20 @@ public class FighterController : MonoBehaviour
 
     bool IsCrouchingNow()
     {
+        if (useAI) return aiCrouch && isGrounded;
         return input != null && input.GetCrouch() && isGrounded;
     }
 
     void StartAttack(int damage, float duration, Vector3 hitboxPos, string trigger)
     {
         isAttacking = true;
-        if (HasAnimator() && HasTrigger(trigger)) animator.SetTrigger(trigger);
+        // Animación según el estado: en el aire, agachado o de pie.
+        // Si el controller no tiene ese trigger, cae al de pie.
+        string stateTrigger = trigger;
+        if (!isGrounded) stateTrigger = trigger == "Kick" ? "AirKick" : "AirAttack";
+        else if (IsCrouchingNow()) stateTrigger = trigger == "Kick" ? "CrouchKick" : "CrouchAttack";
+        if (HasAnimator() && HasTrigger(stateTrigger)) animator.SetTrigger(stateTrigger);
+        else if (HasAnimator() && HasTrigger(trigger)) animator.SetTrigger(trigger);
         else if (HasAnimator() && HasTrigger("LightAttack")) animator.SetTrigger("LightAttack");
         // El ataque hace daño aunque no haya animación: se enciende
         // la hitbox y se apaga. Sin esto, J no hacía nada.
@@ -260,6 +393,33 @@ public class FighterController : MonoBehaviour
         transform.localScale = scale;
     }
 
+    // Advance Strike (KOF XV): cuesta media barra de súper, absorbe
+    // ataques y lanzamientos 0.5s y, si absorbe un golpe, contraataca
+    // derribando al rival y recupera la media barra gastada.
+    public void TryAdvanceStrike()
+    {
+        if (advanceStrikeActive || isAttacking || !isGrounded) return;
+        if (!SpendSuperMeter(0.5f))
+        {
+            Debug.Log("Advance Strike necesita media barra de súper. Pega para llenarla.");
+            return;
+        }
+        advanceStrikeActive = true;
+        advanceTimer = 0.5f;
+        if (HasAnimator() && HasTrigger("Block")) animator.SetTrigger("Block");
+        Debug.Log($"{data.displayName} usa Advance Strike.");
+    }
+
+    public bool SpendSuperMeter(float amount)
+    {
+        float total = superBars + superMeter;
+        if (total < amount) return false;
+        total -= amount;
+        superBars = Mathf.FloorToInt(total);
+        superMeter = total - superBars;
+        return true;
+    }
+
     public void TryTeamSuper()
     {
         if (!hasTeamSuper)
@@ -275,7 +435,7 @@ public class FighterController : MonoBehaviour
 
         superBars = 0;
         superMeter = 0f;
-        if (HasAnimator()) animator.SetTrigger("TeamSuper");
+        if (HasAnimator() && HasTrigger("TeamSuper")) animator.SetTrigger("TeamSuper");
         // El súper sí hace daño visible al rival.
         var foe = opponent != null ? opponent.GetComponent<FighterController>() : null;
         if (foe != null) foe.TakeDamage(200, transform);
@@ -284,6 +444,26 @@ public class FighterController : MonoBehaviour
 
     public void TakeDamage(int damage, Transform attacker)
     {
+        // Ya noqueado: no sigue bajando la vida bajo cero.
+        if (isKO || currentHealth <= 0) return;
+
+        // Advance Strike: absorbe el golpe sin daño y contraataca
+        // derribando al rival, recuperando la media barra.
+        if (advanceStrikeActive)
+        {
+            advanceStrikeActive = false;
+            var foe = attacker != null ? attacker.GetComponent<FighterController>() : null;
+            if (foe != null)
+            {
+                foe.TakeDamage(120, transform);
+                if (foe.rb != null)
+                    foe.rb.linearVelocity = new Vector2((foe.transform.position.x - transform.position.x > 0 ? 1f : -1f) * 8f, 6f);
+            }
+            AddSuperMeter(0.5f);
+            Debug.Log($"¡Advance Strike! {data.displayName} contraataca.");
+            return;
+        }
+
         // Bloqueo: si se sostiene hacia atrás (alejándose del
         // rival) y se está en el suelo, el golpe se cubre y no
         // quita vida. Sin esto, esquivar no servía de nada.
@@ -302,13 +482,13 @@ public class FighterController : MonoBehaviour
         // Al recibir daño, se llena Ceniza para comeback
         ashMeter = Mathf.Clamp(ashMeter + finalDamage * 0.15f, 0, 100);
 
-        if (HasAnimator()) animator.SetTrigger("Hurt");
+        if (HasAnimator() && HasTrigger("Hurt")) animator.SetTrigger("Hurt");
         Debug.Log($"{data.displayName} recibe {finalDamage}. Vida: {currentHealth}");
 
         if (currentHealth <= 0)
         {
             currentHealth = 0;
-            if (HasAnimator()) animator.SetTrigger("KO");
+            PlayKO();
             // BattleManager detecta esto y cambia al siguiente personaje del equipo
         }
     }

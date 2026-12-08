@@ -175,7 +175,9 @@ public class BattleManager : MonoBehaviour
         if (data.prefab == null)
         {
             Debug.LogWarning($"[BattleManager] {data.displayName} sin prefab, creando luchador provisional.");
-            return CreateFallbackFighterObject(data, spawnPoint, isPlayerOne);
+            var fallback = CreateFallbackFighterObject(data, spawnPoint, isPlayerOne);
+            if (fallback != null) fallback.useAI = !isPlayerOne;
+            return fallback;
         }
 
         GameObject go = Instantiate(data.prefab, spawnPoint.position, Quaternion.identity);
@@ -187,6 +189,8 @@ public class BattleManager : MonoBehaviour
         }
 
         fighter.isPlayerOne = isPlayerOne;
+        // P2 lo pelea el bot: se acerca, pega, bloquea y salta.
+        fighter.useAI = !isPlayerOne;
 
         Animator animator = go.GetComponent<Animator>();
         if (animator != null && data.animatorController != null)
@@ -252,6 +256,8 @@ public class BattleManager : MonoBehaviour
         return fighter;
     }
 
+    private bool koInProgress;
+
     void Update()
     {
         if (battleOver || currentP1 == null || currentP2 == null) return;
@@ -266,14 +272,30 @@ public class BattleManager : MonoBehaviour
             hud.SetTeamSuperAvailable(hasTeamSuper && currentP1.superBars >= 3);
         }
 
-        if (currentP1.currentHealth <= 0)
+        if (!koInProgress && currentP1.currentHealth <= 0)
         {
-            OnFighterKO(true);
+            StartCoroutine(KOSequence(true));
         }
-        else if (currentP2.currentHealth <= 0)
+        else if (!koInProgress && currentP2.currentHealth <= 0)
         {
-            OnFighterKO(false);
+            StartCoroutine(KOSequence(false));
         }
+    }
+
+    // Final estilo KOF: el perdedor cae con animación KO, sale
+    // "K.O." en pantalla, y entra el siguiente o termina la pelea.
+    private IEnumerator KOSequence(bool playerOneLost)
+    {
+        koInProgress = true;
+        var loser = playerOneLost ? currentP1 : currentP2;
+        var winner = playerOneLost ? currentP2 : currentP1;
+        if (loser != null) loser.PlayKO();
+        if (hud != null) hud.ShowKO("K.O.");
+        Debug.Log("K.O.");
+        yield return new WaitForSeconds(1.5f);
+        if (hud != null) hud.ShowKO("");
+        OnFighterKO(playerOneLost);
+        koInProgress = false;
     }
 
     void OnFighterKO(bool playerOneLost)
@@ -395,6 +417,19 @@ public class BattleManager : MonoBehaviour
     {
         battleOver = true;
         Debug.Log(playerWon ? "Victoria del jugador." : "Derrota del jugador.");
-        // Aquí: cargar la escena Results y guardar progreso con GameManager.Instance.SaveGame();
+        StartCoroutine(EndBattleSequence(playerWon));
+    }
+
+    // Final estilo KOF: el ganador hace su pose de victoria, sale
+    // el texto en pantalla y luego se pasa a Resultados.
+    private IEnumerator EndBattleSequence(bool playerWon)
+    {
+        var winner = playerWon ? currentP1 : currentP2;
+        if (winner != null) winner.PlayVictory();
+        if (hud != null) hud.ShowKO(playerWon ? "¡VICTORIA!" : "DERROTA");
+        yield return new WaitForSeconds(3.5f);
+        if (hud != null) hud.ShowKO("");
+        try { UnityEngine.SceneManagement.SceneManager.LoadScene("Results"); }
+        catch { Debug.Log("Fin de la pelea. Pulsa Stop y abre Results si quieres verla."); }
     }
 }

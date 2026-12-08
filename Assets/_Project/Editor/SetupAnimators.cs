@@ -41,9 +41,13 @@ public static class SetupAnimators
         ("_idle_sheet",        "Idle",        8,  true),
         ("_walk_sheet",        "Walk",        10, true),
         ("_light_attack_sheet","LightAttack", 12, false),
+        ("_heavy_attack_sheet","Kick",        10, false),
+        ("_block_sheet",       "Block",       8,  false),
         ("_hit_sheet",         "Hurt",        10, false),
         ("_ko_sheet",          "KO",          8,  false),
         ("_super_sheet",       "TeamSuper",   12, false),
+        ("_special_sheet",     "AssistAttack",12, false),
+        ("_victory_sheet",     "Victory",     8,  false),
     };
 
     [MenuItem("Liga de las Cenizas/Setup Animaciones")]
@@ -73,11 +77,13 @@ public static class SetupAnimators
                 continue;
             }
 
-            // Jump y AssistAttack no tienen hoja propia: reutilizan frames.
+            // Jump no tiene hoja propia: reutiliza el primer frame de idle.
             if (!clips.ContainsKey("Jump") && clips.TryGetValue("Idle", out var idle))
                 clips["Jump"] = idle;
-            if (!clips.ContainsKey("AssistAttack") && clips.TryGetValue("LightAttack", out var light))
-                clips["AssistAttack"] = light;
+            // Patada, ataques agachados y en el aire reutilizan los
+            // clips de puño y patada si no hay hoja propia.
+            if (!clips.ContainsKey("Kick") && clips.TryGetValue("LightAttack", out var light2))
+                clips["Kick"] = light2;
 
             AnimatorController controller = BuildController(folder, fighter, clips);
             AssignToFighterData(fighter, controller);
@@ -197,7 +203,7 @@ public static class SetupAnimators
         AddParam(controller, "Speed", AnimatorControllerParameterType.Float);
         AddParam(controller, "IsGrounded", AnimatorControllerParameterType.Bool);
         AddParam(controller, "IsCrouching", AnimatorControllerParameterType.Bool);
-        foreach (string t in new[] { "LightAttack", "Kick", "Jump", "TeamSuper", "Hurt", "KO", "AssistAttack" })
+        foreach (string t in new[] { "LightAttack", "Kick", "AirAttack", "AirKick", "CrouchAttack", "CrouchKick", "Jump", "TeamSuper", "Hurt", "KO", "AssistAttack", "Block", "Victory" })
             AddParam(controller, t, AnimatorControllerParameterType.Trigger);
 
         AnimatorStateMachine sm = controller.layers[0].stateMachine;
@@ -214,6 +220,19 @@ public static class SetupAnimators
             AnimatorState kickSt = sm.AddState("Kick");
             kickSt.motion = lightClip;
             states["Kick"] = kickSt;
+        }
+        // Ataques agachados y en el aire: reutilizan puño/patada.
+        // El código ya baja la altura al agacharse, así se ve el
+        // golpe agachado, y en el aire se ve el golpe aéreo.
+        if (clips.TryGetValue("LightAttack", out var la))
+        {
+            if (!states.ContainsKey("CrouchAttack")) { var s = sm.AddState("CrouchAttack"); s.motion = la; states["CrouchAttack"] = s; }
+            if (!states.ContainsKey("AirAttack")) { var s = sm.AddState("AirAttack"); s.motion = la; states["AirAttack"] = s; }
+        }
+        if (states.TryGetValue("Kick", out var kickState))
+        {
+            if (!states.ContainsKey("CrouchKick")) { var s = sm.AddState("CrouchKick"); s.motion = kickState.motion; states["CrouchKick"] = s; }
+            if (!states.ContainsKey("AirKick")) { var s = sm.AddState("AirKick"); s.motion = kickState.motion; states["AirKick"] = s; }
         }
 
         if (states.TryGetValue("Idle", out var idle))
@@ -235,7 +254,13 @@ public static class SetupAnimators
         // Triggers desde Any State; al terminar vuelven a Idle.
         LinkTrigger(sm, states, "LightAttack", "LightAttack");
         LinkTrigger(sm, states, "Kick", "Kick");
+        LinkTrigger(sm, states, "AirAttack", "AirAttack");
+        LinkTrigger(sm, states, "AirKick", "AirKick");
+        LinkTrigger(sm, states, "CrouchAttack", "CrouchAttack");
+        LinkTrigger(sm, states, "CrouchKick", "CrouchKick");
         LinkTrigger(sm, states, "Jump", "Jump");
+        LinkTrigger(sm, states, "Block", "Block");
+        LinkTrigger(sm, states, "Victory", "Victory");
         LinkTrigger(sm, states, "TeamSuper", "TeamSuper");
         LinkTrigger(sm, states, "Hurt", "Hurt");
         LinkTrigger(sm, states, "AssistAttack", "AssistAttack");

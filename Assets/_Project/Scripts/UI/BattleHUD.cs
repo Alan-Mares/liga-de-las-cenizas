@@ -21,6 +21,16 @@ public class BattleHUD : MonoBehaviour
     [Header("General")]
     [SerializeField] private TMP_Text timerText;
     [SerializeField] private TMP_Text roundText;
+    [SerializeField] private TMP_Text koText;
+
+    public void ShowKO(string text)
+    {
+        if (koText != null)
+        {
+            koText.text = text;
+            koText.gameObject.SetActive(!string.IsNullOrEmpty(text));
+        }
+    }
 
     public void SetMaxHealth(FighterController fighter, bool isP1)
     {
