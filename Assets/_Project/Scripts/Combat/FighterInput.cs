@@ -89,6 +89,14 @@ public class FighterInput
         return GetPadButtonDown(PadButton.Assist) || key;
     }
 
+    public bool GetCrouch()
+    {
+        // P1: S para agacharse. P2: flecha abajo.
+        // En mando no hay agacharse por ahora.
+        if (isPlayerOne) return Input.GetKey(KeyCode.S);
+        return Input.GetKey(KeyCode.DownArrow);
+    }
+
     // --- Mando (Input legacy) ---
 
     private enum PadButton { Jump, Light, Super, Assist }

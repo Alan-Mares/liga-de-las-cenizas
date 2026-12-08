@@ -60,12 +60,17 @@ public class FighterController : MonoBehaviour
 
         isGrounded = Physics2D.OverlapCircle(groundCheck.position, groundCheckRadius, groundLayer);
 
+        // Agacharse: S en P1, flecha abajo en P2. No te mueves ni saltas agachado.
+        bool isCrouching = input.GetCrouch() && isGrounded && !isAttacking;
+        if (isCrouching) moveInput = 0f;
+
         AutoFace();
 
         animator.SetFloat("Speed", Mathf.Abs(moveInput));
         animator.SetBool("IsGrounded", isGrounded);
+        animator.SetBool("IsCrouching", isCrouching);
 
-        if (input.GetJumpDown() && isGrounded && !isAttacking)
+        if (input.GetJumpDown() && isGrounded && !isAttacking && !isCrouching)
         {
             Jump();
         }
