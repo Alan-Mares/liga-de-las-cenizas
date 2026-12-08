@@ -37,6 +37,23 @@ public class FighterController : MonoBehaviour
     void Awake()
     {
         input = new FighterInput(isPlayerOne);
+        // Si las referencias no quedaron asignadas en el prefab
+        // (el setup no las guardó), se resuelven solas en runtime.
+        if (rb == null) rb = GetComponent<Rigidbody2D>();
+        if (animator == null) animator = GetComponent<Animator>();
+        if (groundCheck == null)
+        {
+            var gc = transform.Find("GroundCheck");
+            if (gc != null) groundCheck = gc;
+            else
+            {
+                var gcGO = new GameObject("GroundCheck");
+                gcGO.transform.SetParent(transform);
+                gcGO.transform.localPosition = new Vector3(0f, -0.95f, 0f);
+                groundCheck = gcGO.transform;
+            }
+        }
+        if (groundLayer == 0) groundLayer = LayerMask.GetMask("Default");
     }
 
     // Lo llama BattleManager al iniciar el combate

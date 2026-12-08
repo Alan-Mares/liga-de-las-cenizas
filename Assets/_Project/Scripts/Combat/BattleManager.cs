@@ -50,16 +50,69 @@ public class BattleManager : MonoBehaviour
             playerTeam = new List<FighterData>(GameManager.Instance.currentParty);
         }
 
+        // Si los equipos vienen vacíos o con nulos (el setup no los
+        // guardó en la escena Battle, como pasó con allNodes), se
+        // crean en memoria para que el combate arranque igual.
+        playerTeam.RemoveAll(f => f == null);
+        enemyTeam.RemoveAll(f => f == null);
+        if (playerTeam.Count == 0)
+        {
+            Debug.LogWarning("[BattleManager] playerTeam vacío, creando equipo en memoria.");
+            playerTeam = new List<FighterData>
+            {
+                CreateFallbackFighter("Kael", 1000, 12, 8, 10),
+                CreateFallbackFighter("Mira", 900, 8, 12, 8),
+                CreateFallbackFighter("Ren", 1200, 10, 8, 14)
+            };
+        }
+        if (enemyTeam.Count == 0)
+        {
+            Debug.LogWarning("[BattleManager] enemyTeam vacío, creando equipo en memoria.");
+            enemyTeam = new List<FighterData>
+            {
+                CreateFallbackFighter("Ren", 1200, 10, 8, 14),
+                CreateFallbackFighter("Mira", 900, 8, 12, 8),
+                CreateFallbackFighter("Kael", 1000, 12, 8, 10)
+            };
+        }
+        if (spawnP1 == null) spawnP1 = CreateSpawn("SpawnP1", new Vector3(-3f, -1f, 0f));
+        if (spawnP2 == null) spawnP2 = CreateSpawn("SpawnP2", new Vector3(3f, -1f, 0f));
+
         hasTeamSuper = CheckTeamSuper();
 
         currentP1 = SpawnFighter(playerTeam[playerIndex], spawnP1, true, null);
         currentP2 = SpawnFighter(enemyTeam[enemyIndex], spawnP2, false, null);
+        if (currentP1 == null || currentP2 == null)
+        {
+            Debug.LogError("[BattleManager] No se pudo spawnear a los luchadores, combate cancelado.");
+            battleOver = true;
+            return;
+        }
 
         // Ahora que existen los dos, se asignan como oponentes entre sí.
         currentP1.InitFighter(playerTeam[playerIndex], currentP2.transform, hasTeamSuper);
         currentP2.InitFighter(enemyTeam[enemyIndex], currentP1.transform, false);
 
         Debug.Log($"Combate iniciado. Súper de Equipo disponible: {hasTeamSuper}");
+    }
+
+    static Transform CreateSpawn(string name, Vector3 pos)
+    {
+        var go = new GameObject(name);
+        go.transform.position = pos;
+        return go.transform;
+    }
+
+    static FighterData CreateFallbackFighter(string id, int maxHealth, int fuerza, int tecnica, int aguante)
+    {
+        var data = ScriptableObject.CreateInstance<FighterData>();
+        data.fighterId = id;
+        data.displayName = id;
+        data.maxHealth = maxHealth;
+        data.fuerza = fuerza;
+        data.tecnica = tecnica;
+        data.aguante = aguante;
+        return data;
     }
 
     /// <summary>
@@ -85,10 +138,19 @@ public class BattleManager : MonoBehaviour
 
     public FighterController SpawnFighter(FighterData data, Transform spawnPoint, bool isPlayerOne, Transform opponentTransform)
     {
-        if (data == null || data.prefab == null)
+        if (data == null)
         {
-            Debug.LogError("BattleManager: FighterData o prefab nulo al spawnear.");
+            Debug.LogError("BattleManager: FighterData nulo al spawnear.");
             return null;
+        }
+
+        // Si el FighterData no trae prefab (el setup no lo asignó),
+        // se crea un luchador provisional en runtime con un cuadro
+        // de color, para probar movimiento, salto y ataque.
+        if (data.prefab == null)
+        {
+            Debug.LogWarning($"[BattleManager] {data.displayName} sin prefab, creando luchador provisional.");
+            return CreateFallbackFighterObject(data, spawnPoint, isPlayerOne);
         }
 
         GameObject go = Instantiate(data.prefab, spawnPoint.position, Quaternion.identity);
@@ -106,6 +168,55 @@ public class BattleManager : MonoBehaviour
         {
             animator.runtimeAnimatorController = data.animatorController;
         }
+
+        return fighter;
+    }
+
+    FighterController CreateFallbackFighterObject(FighterData data, Transform spawnPoint, bool isPlayerOne)
+    {
+        var go = new GameObject(data.fighterId);
+        go.transform.position = spawnPoint != null ? spawnPoint.position : Vector3.zero;
+        try { go.tag = "Hurtbox"; } catch { }
+
+        // Cuadro de color como sprite provisional.
+        var tex = new Texture2D(32, 64);
+        var pixels = new Color[32 * 64];
+        Color c = data.fighterId == "Kael" ? Color.red
+            : data.fighterId == "Mira" ? new Color(0.6f, 0.2f, 0.8f)
+            : new Color(0.6f, 0.4f, 0.2f);
+        for (int i = 0; i < pixels.Length; i++) pixels[i] = Color.white;
+        tex.SetPixels(pixels);
+        tex.Apply();
+        var sprite = Sprite.Create(tex, new Rect(0, 0, 32, 64), new Vector2(0.5f, 0.5f), 32f);
+        var sr = go.AddComponent<SpriteRenderer>();
+        sr.sprite = sprite;
+        sr.color = c;
+
+        var rb = go.AddComponent<Rigidbody2D>();
+        rb.bodyType = RigidbodyType2D.Dynamic;
+        rb.constraints = RigidbodyConstraints2D.FreezeRotation;
+        rb.gravityScale = 3f;
+        var hurtbox = go.AddComponent<CapsuleCollider2D>();
+        hurtbox.size = new Vector2(0.8f, 1.8f);
+        hurtbox.direction = CapsuleDirection2D.Vertical;
+        go.AddComponent<Animator>();
+
+        var groundCheck = new GameObject("GroundCheck");
+        groundCheck.transform.SetParent(go.transform);
+        groundCheck.transform.localPosition = new Vector3(0f, -0.95f, 0f);
+
+        var fighter = go.AddComponent<FighterController>();
+        fighter.data = data;
+        fighter.isPlayerOne = isPlayerOne;
+
+        var hitboxGO = new GameObject("AttackHitbox");
+        hitboxGO.transform.SetParent(go.transform);
+        hitboxGO.transform.localPosition = new Vector3(0.8f, 0.2f, 0f);
+        var hitbox = hitboxGO.AddComponent<BoxCollider2D>();
+        hitbox.size = new Vector2(1.2f, 0.8f);
+        hitbox.isTrigger = true;
+        hitbox.enabled = false;
+        hitboxGO.AddComponent<HitboxManager>();
 
         return fighter;
     }

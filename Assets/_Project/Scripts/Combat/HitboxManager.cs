@@ -15,6 +15,7 @@ public class HitboxManager : MonoBehaviour
     void Awake()
     {
         if (owner == null) owner = GetComponentInParent<FighterController>();
+        if (attackHitbox == null) attackHitbox = GetComponent<Collider2D>();
         // La hitbox empieza apagada, solo se enciende en el frame del golpe
         if (attackHitbox != null) attackHitbox.enabled = false;
     }
