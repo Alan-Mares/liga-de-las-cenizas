@@ -103,6 +103,17 @@ public class FighterController : MonoBehaviour
         bool isCrouching = input.GetCrouch() && isGrounded && !isAttacking;
         if (isCrouching) moveInput = 0f;
 
+        // Agacharse se tiene que ver: no hay clip de agacharse,
+        // así que se baja la altura del personaje mientras se agacha.
+        // El GroundCheck se baja en local para seguir tocando el
+        // suelo con la escala reducida y que no parpadee.
+        var sc = transform.localScale;
+        float targetY = isCrouching ? 0.65f : 1f;
+        if (Mathf.Abs(sc.y - targetY) > 0.01f)
+            transform.localScale = new Vector3(sc.x, targetY, sc.z);
+        if (groundCheck != null)
+            groundCheck.localPosition = new Vector3(0f, isCrouching ? -1.46f : -0.95f, 0f);
+
         AutoFace();
 
         if (HasAnimator())
@@ -226,6 +237,17 @@ public class FighterController : MonoBehaviour
 
     public void TakeDamage(int damage, Transform attacker)
     {
+        // Bloqueo: si se sostiene hacia atrás (alejándose del
+        // rival) y se está en el suelo, el golpe se cubre y no
+        // quita vida. Sin esto, esquivar no servía de nada.
+        bool holdingBack = isGrounded && ((facingRight && moveInput < 0f) || (!facingRight && moveInput > 0f));
+        if (holdingBack)
+        {
+            Debug.Log($"{data.displayName} bloquea el golpe.");
+            AddSuperMeter(0.25f);
+            return;
+        }
+
         // Aguante reduce un poco el daño
         int finalDamage = Mathf.Max(1, damage - data.aguante / 4);
         currentHealth -= finalDamage;

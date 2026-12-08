@@ -22,15 +22,19 @@ public class BattleHUD : MonoBehaviour
 
     public void SetMaxHealth(FighterController fighter, bool isP1)
     {
+        if (fighter == null || fighter.data == null) return;
         var bar = isP1 ? healthBarP1 : healthBarP2;
+        if (bar == null) return;
         bar.maxValue = fighter.data.maxHealth;
         bar.value = fighter.currentHealth;
     }
 
     public void UpdateFighter(FighterController fighter, bool isP1)
     {
+        if (fighter == null) return;
         var bar = isP1 ? healthBarP1 : healthBarP2;
-        bar.value = fighter.currentHealth;
+        if (bar != null)
+            bar.value = fighter.currentHealth;
 
         var superText = isP1 ? superBarsTextP1 : superBarsTextP2;
         if (superText != null)

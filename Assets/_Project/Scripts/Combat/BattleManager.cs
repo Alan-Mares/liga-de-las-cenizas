@@ -29,6 +29,10 @@ public class BattleManager : MonoBehaviour
     public bool assistUsed;
     public bool battleOver;
 
+    private BattleHUD hud;
+    private float timer = 99f;
+    private int round = 1;
+
     private int playerIndex;
     private int enemyIndex;
 
@@ -94,6 +98,18 @@ public class BattleManager : MonoBehaviour
         currentP2.InitFighter(enemyTeam[enemyIndex], currentP1.transform, false);
 
         Debug.Log($"Combate iniciado. Súper de Equipo disponible: {hasTeamSuper}");
+
+        // Conecta el HUD: sin esto las barras se quedaban llenas
+        // aunque la vida bajara en consola.
+        hud = FindFirstObjectByType<BattleHUD>();
+        if (hud != null)
+        {
+            hud.SetMaxHealth(currentP1, true);
+            hud.SetMaxHealth(currentP2, false);
+            hud.SetTeamSuperAvailable(hasTeamSuper);
+            hud.SetRound(round);
+            hud.SetTimer(timer);
+        }
     }
 
     static Transform CreateSpawn(string name, Vector3 pos)
@@ -243,6 +259,15 @@ public class BattleManager : MonoBehaviour
     {
         if (battleOver || currentP1 == null || currentP2 == null) return;
 
+        // Actualiza las barras de vida, súper y ceniza cada frame.
+        if (hud == null) hud = FindFirstObjectByType<BattleHUD>();
+        if (hud != null)
+        {
+            hud.UpdateFighter(currentP1, true);
+            hud.UpdateFighter(currentP2, false);
+            hud.SetTeamSuperAvailable(hasTeamSuper && currentP1.superBars >= 3);
+        }
+
         if (currentP1.currentHealth <= 0)
         {
             OnFighterKO(true);
@@ -269,6 +294,7 @@ public class BattleManager : MonoBehaviour
             currentP1.InitFighter(playerTeam[playerIndex], currentP2.transform, hasTeamSuper);
             currentP2.InitFighter(enemyTeam[enemyIndex], currentP1.transform, false);
             Debug.Log($"Entra {playerTeam[playerIndex].displayName} por el jugador.");
+            if (hud != null) hud.SetMaxHealth(currentP1, true);
         }
         else
         {
@@ -284,6 +310,7 @@ public class BattleManager : MonoBehaviour
             currentP2.InitFighter(enemyTeam[enemyIndex], currentP1.transform, false);
             currentP1.InitFighter(playerTeam[playerIndex], currentP2.transform, hasTeamSuper);
             Debug.Log($"Entra {enemyTeam[enemyIndex].displayName} por el enemigo.");
+            if (hud != null) hud.SetMaxHealth(currentP2, false);
         }
     }
 
@@ -342,13 +369,14 @@ public class BattleManager : MonoBehaviour
         for (int i = 0; i < pixels.Length; i++) pixels[i] = Color.white;
         tex.SetPixels(pixels);
         tex.Apply();
-        var sprite = Sprite.Create(tex, new Rect(0, 0, 16, 16), new Vector2(0.5f, 0.5f), 16f);
+        var sprite = Sprite.Create(tex, new Rect(0, 0, 16, 16), new Vector2(0.5f, 0.5f), 32f);
         var sr = go.AddComponent<SpriteRenderer>();
         sr.sprite = sprite;
         sr.color = assistData.fighterId == "Mira" ? new Color(0.7f, 0.3f, 1f)
             : assistData.fighterId == "Ren" ? new Color(1f, 0.6f, 0.2f)
             : Color.yellow;
-        go.transform.localScale = new Vector3(2f, 2f, 1f);
+        // Bola del tamaño de una mano (0.5 unidades), no de 2.
+        go.transform.localScale = new Vector3(1f, 1f, 1f);
 
         var proj = go.AddComponent<AssistProjectile>();
         proj.target = currentP2;
