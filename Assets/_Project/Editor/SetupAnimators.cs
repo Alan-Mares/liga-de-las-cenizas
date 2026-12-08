@@ -41,7 +41,10 @@ public static class SetupAnimators
         ("_idle_sheet",        "Idle",        8,  true),
         ("_walk_sheet",        "Walk",        10, true),
         ("_light_attack_sheet","LightAttack", 12, false),
-        ("_heavy_attack_sheet","Kick",        10, false),
+        // La patada usa su propia hoja: pierna extendida con el pie
+        // en la punta. La hoja de ataque pesado es un puñetazo con
+        // arco, no una patada, por eso ya no se usa para Kick.
+        ("_kick_sheet",        "Kick",        10, false),
         ("_block_sheet",       "Block",       8,  false),
         ("_hit_sheet",         "Hurt",        10, false),
         ("_ko_sheet",          "KO",          8,  false),

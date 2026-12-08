@@ -5,7 +5,7 @@ W = 64
 GROUND = 60          # fila de suelo (suela de las botas)
 PIVOT_X = 26         # pivote horizontal de los pies en todos los frames
 SEED = 1337          # misma semilla para todo el flicker de efectos
-OUT = '/mnt/user-data/outputs'
+OUT = os.path.dirname(os.path.abspath(__file__))  # misma carpeta del script (Sprites/Mira)
 os.makedirs(OUT, exist_ok=True)
 
 def C(r, g, b): return (r, g, b, 255)
@@ -411,8 +411,26 @@ anims['victory'] = [
                    embers(3, 5, 12, 30, 32, 22))),
 ]
 
-ORDER = ['idle', 'walk', 'light_attack', 'heavy_attack', 'special', 'hit', 'block', 'super', 'ko', 'victory']
-COUNTS = [4, 6, 3, 4, 5, 2, 2, 6, 3, 3]
+def kick_fx(d, J):
+    # estela de velocidad detras del pie al patear
+    streaks(d, J['ff'][0] - 22, J['ff'][0] - 2, [J['ff'][1] - 3, J['ff'][1] + 2])
+
+anims['kick'] = [
+    # 0 guardia (como el primer frame del idle)
+    dict(anims['idle'][0]),
+    # 1 rodilla recogida: pie subido y pegado al cuerpo
+    dict(hx=-1, hh=18, lean=-2, f=(3, 12), b=(-9, 0), fa=(8, -2, 1), ba=(5, -1, 1), tw=2),
+    # 2 pierna COMPLETAMENTE extendida a la altura de la cadera,
+    # pie en punta hacia adelante (el rig dibuja la bota con la
+    # suela hacia adelante; la coleta se va para atras con el giro)
+    dict(hx=-2, hh=17, lean=-14, f=(23, 13), b=(-10, 0), fa=(0, -8, 1), ba=(6, -8, 1),
+         face='s', tw=-4, fxf=kick_fx),
+    # 3 recogida de vuelta
+    dict(hx=0, hh=18, lean=0, f=(8, 6), b=(-8, 0), fa=(8, -4, 1), ba=(6, -1, 1), tw=0),
+]
+
+ORDER = ['idle', 'walk', 'light_attack', 'heavy_attack', 'special', 'hit', 'block', 'super', 'ko', 'victory', 'kick']
+COUNTS = [4, 6, 3, 4, 5, 2, 2, 6, 3, 3, 4]
 files = []
 for name, cnt in zip(ORDER, COUNTS):
     assert len(anims[name]) == cnt, name
@@ -427,5 +445,5 @@ for r, fn in enumerate(files):
     im = Image.open(os.path.join(OUT, fn))
     im = im.resize((im.width * S_, im.height * S_), Image.NEAREST)
     pv.alpha_composite(im, (0, r * W * S_))
-pv.save('/home/claude/preview_mira.png')
+pv.save(os.path.join(OUT, '_preview.png'))
 print(files)

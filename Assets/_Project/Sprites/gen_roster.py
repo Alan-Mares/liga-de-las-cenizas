@@ -549,8 +549,33 @@ anims['victory'] = [
          fxf=combo(FF(3, 'fh', (-.3, -1), 2.6, seed=8), FF(3, 'bh', (-.3, -1), 2.6, seed=9), embers(3, 5, 16, 30, 32, 22))),
 ]
 
-ORDER = ['idle', 'walk', 'light_attack', 'heavy_attack', 'special', 'hit', 'block', 'super', 'ko', 'victory']
-COUNTS = [4, 6, 3, 4, 5, 2, 2, 6, 3, 3]
+def kick_fx(d, J):
+    # estela de velocidad detras del pie al patear
+    streaks(d, J['ff'][0] - 22, J['ff'][0] - 2, [J['ff'][1] - 3, J['ff'][1] + 2])
+
+def kick_anims():
+    """Patada con el pie, como en KOF 2002: guardia, rodilla
+    recogida, pierna extendida a la altura de la cadera con el
+    pie en punta, y recogida. Depende del cuerpo porque la pierna
+    cambia de largo (leg_len 11 slim/base, 12 bulky) y el alcance
+    maximo es 2*leg_len: el pie se pone mas alla para que la
+    pierna quede recta del todo."""
+    ext = 23 if BODY['leg_len'] == 11 else 24
+    hh2 = 17 if BODY['leg_len'] == 11 else 18
+    return [
+        # 0 guardia (como el primer frame del idle)
+        dict(anims['idle'][0]),
+        # 1 rodilla recogida: pie subido y pegado al cuerpo
+        dict(hx=-1, hh=18, lean=-2, f=(3, 12), b=(-9, 0), fa=(8, -2, 1), ba=(5, -1, 1), tw=2),
+        # 2 pierna COMPLETAMENTE extendida, pie en punta
+        dict(hx=-2, hh=hh2, lean=-14, f=(ext, 13), b=(-10, 0), fa=(0, -8, 1), ba=(6, -8, 1),
+             face='s', tw=-4, fxf=kick_fx),
+        # 3 recogida de vuelta
+        dict(hx=0, hh=18, lean=0, f=(8, 6), b=(-8, 0), fa=(8, -4, 1), ba=(6, -1, 1), tw=0),
+    ]
+
+ORDER = ['idle', 'walk', 'light_attack', 'heavy_attack', 'special', 'hit', 'block', 'super', 'ko', 'victory', 'kick']
+COUNTS = [4, 6, 3, 4, 5, 2, 2, 6, 3, 3, 4]
 
 # ---------------- PLANTILLA (17 luchadores nuevos) ----------------
 BONE = (225, 215, 190)
@@ -656,6 +681,7 @@ SPECS = [
 # ---------------- MAIN ----------------
 def build_character(sp, verify=True):
     apply_spec(sp)
+    anims['kick'] = kick_anims()  # depende del cuerpo (BODY) del personaje
     name = sp['name'].lower()
     outdir = os.path.join(ROOT, sp['name'])
     os.makedirs(outdir, exist_ok=True)
