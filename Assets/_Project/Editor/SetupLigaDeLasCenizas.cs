@@ -398,12 +398,10 @@ public static class SetupLigaDeLasCenizas
                 $"Assets/_Project/Animations/{data.fighterId}/{data.fighterId}.controller");
             if (controller != null) fresh.animatorController = controller;
             else Debug.LogWarning($"[Setup Liga] Sin AnimatorController para {data.fighterId}. Corre Setup Animaciones primero.");
-            // Retrato para el selector: los 3 base usan su retrato,
-            // los 17 nuevos usan el primer frame de su hoja idle.
-            string portraitPath = data.fighterId == "Kael" ? "Assets/_Project/Portraits/kael_neutral.png"
-                : data.fighterId == "Mira" ? "Assets/_Project/Portraits/mira_neutral.png"
-                : data.fighterId == "Ren" ? "Assets/_Project/Portraits/ren_neutral.png" : null;
-            fresh.portrait = portraitPath != null ? LoadSprite(portraitPath) : LoadIdleFrame0(idleSpritePath);
+            // Retrato para el selector: el primer frame de la hoja
+            // idle de cada uno, igual para los 20, para que no se
+            // vean 3 retratos grandes y 17 sprites pequeños.
+            fresh.portrait = LoadIdleFrame0(idleSpritePath);
             EditorUtility.SetDirty(fresh);
         }
         else
