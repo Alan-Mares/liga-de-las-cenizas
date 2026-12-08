@@ -696,6 +696,13 @@ public static class SetupLigaDeLasCenizas
             new Vector2(0f, 0f), new Vector2(0f, 0f),
             new Vector2(230f, 45f), new Vector2(320f, 22f),
             0f, 1f, 0f);
+        // La barra de abajo es la azul de asistencia: 6 golpes = 1 carga.
+        var ashFill = ashP1.fillRect != null ? ashP1.fillRect.GetComponent<UnityEngine.UI.Image>() : null;
+        if (ashFill != null) ashFill.color = new Color(0.2f, 0.5f, 1f, 1f);
+        TextMeshProUGUI assistTextP1 = CreateText(canvas.transform, "AssistTextP1", "Asistencia ●○○", 20,
+            new Vector2(0f, 0f), new Vector2(0f, 0f),
+            new Vector2(230f, 75f), new Vector2(320f, 28f),
+            TextAlignmentOptions.Left);
         Image teamSuperIcon = CreateImage(canvas.transform, "TeamSuperIcon",
             "Assets/_Project/UI/ui_perk_super.png",
             new Vector2(0f, 0f), new Vector2(0f, 0f),
@@ -709,7 +716,7 @@ public static class SetupLigaDeLasCenizas
             new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
             new Vector2(0f, -90f), new Vector2(240f, 32f));
         CreateText(canvas.transform, "HintText",
-            "P1: A/D moverse - W saltar - S agacharse - J ataque - K Súper - L Asistencia", 20,
+            "P1: A/D moverse - W saltar - S agacharse - J puño - U patada - K Súper - L Asistencia", 20,
             new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
             new Vector2(0f, 25f), new Vector2(1100f, 28f));
 
@@ -722,6 +729,8 @@ public static class SetupLigaDeLasCenizas
         hudSO.FindProperty("healthBarP1").objectReferenceValue = healthP1;
         hudSO.FindProperty("superBarsTextP1").objectReferenceValue = superP1;
         hudSO.FindProperty("ashBarP1").objectReferenceValue = ashP1;
+        hudSO.FindProperty("assistBarP1").objectReferenceValue = ashP1;
+        hudSO.FindProperty("assistTextP1").objectReferenceValue = assistTextP1;
         hudSO.FindProperty("teamSuperIconP1").objectReferenceValue = teamSuperIcon.gameObject;
         hudSO.FindProperty("healthBarP2").objectReferenceValue = healthP2;
         hudSO.FindProperty("superBarsTextP2").objectReferenceValue = superP2;

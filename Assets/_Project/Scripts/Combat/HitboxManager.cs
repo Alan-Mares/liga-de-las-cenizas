@@ -56,5 +56,6 @@ public class HitboxManager : MonoBehaviour
         alreadyHit.Add(target);
         target.TakeDamage(currentDamage, owner.transform);
         owner.AddSuperMeter(0.5f);
+        owner.AddAssistHit();
     }
 }

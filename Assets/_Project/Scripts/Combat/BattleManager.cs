@@ -147,20 +147,17 @@ public class BattleManager : MonoBehaviour
     /// </summary>
     public bool CheckTeamSuper()
     {
-        // En Battle directa no hay GameManager: si el equipo trae
-        // a Kael y Mira, el súper está disponible para probarlo.
-        // En la historia completa, además pide el perk de vínculo.
+        // En Battle directa o sin partida cargada, Kael+Mira en el
+        // equipo basta para probar el súper. En historia con party,
+        // además pide el perk de vínculo nivel 3.
         bool hasKael = playerTeam.Exists(f => f != null && f.fighterId == "Kael");
         bool hasMira = playerTeam.Exists(f => f != null && f.fighterId == "Mira");
         if (GameManager.Instance == null) return hasKael && hasMira;
+        if (GameManager.Instance.currentParty.Count == 0) return hasKael && hasMira;
 
         bool hasBond = GameManager.Instance.HasPerk(TeamSuperPerkId);
-        if (GameManager.Instance.currentParty.Count > 0)
-        {
-            hasKael = GameManager.Instance.PartyContains("Kael");
-            hasMira = GameManager.Instance.PartyContains("Mira");
-        }
-
+        hasKael = GameManager.Instance.PartyContains("Kael");
+        hasMira = GameManager.Instance.PartyContains("Mira");
         return hasKael && hasMira && hasBond;
     }
 
@@ -265,6 +262,7 @@ public class BattleManager : MonoBehaviour
         {
             hud.UpdateFighter(currentP1, true);
             hud.UpdateFighter(currentP2, false);
+            hud.UpdateAssist(currentP1);
             hud.SetTeamSuperAvailable(hasTeamSuper && currentP1.superBars >= 3);
         }
 
@@ -320,10 +318,17 @@ public class BattleManager : MonoBehaviour
     /// </summary>
     public void CallAssist()
     {
-        if (battleOver || assistUsed) return;
+        if (battleOver) return;
         if (currentP1 == null || playerTeam.Count < 2) return;
+        // Ya no es una sola por pelea: se gasta una carga, y se
+        // recargan pegando 6 veces al rival (barra azul).
+        if (currentP1.assistCharges <= 0)
+        {
+            Debug.Log("Sin asistencias. Pega 6 veces al rival para cargar una (barra azul).");
+            return;
+        }
 
-        assistUsed = true;
+        currentP1.assistCharges--;
         StartCoroutine(AssistCoroutine());
     }
 

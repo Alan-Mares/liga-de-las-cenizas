@@ -26,6 +26,9 @@ public class FighterController : MonoBehaviour
     public int currentHealth;
     public int superBars; // 0 a 3
     public float superMeter; // 0 a 1: llena una barra al llegar a 1
+    public int assistCharges = 1; // asistencias guardadas, máx 3
+    public float assistMeter; // 0 a 1: con 6 golpes se carga una asistencia
+    public const int AssistHitsPerCharge = 6;
     public float ashMeter; // 0 a 100, comeback
     public bool hasTeamSuper; // Viene de la historia, ver sección D
     public bool isPlayerOne = true;
@@ -41,6 +44,15 @@ public class FighterController : MonoBehaviour
     bool HasAnimator()
     {
         return animator != null && animator.runtimeAnimatorController != null;
+    }
+
+    bool HasTrigger(string name)
+    {
+        if (animator == null) return false;
+        foreach (var p in animator.parameters)
+            if (p.name == name && p.type == AnimatorControllerParameterType.Trigger)
+                return true;
+        return false;
     }
 
     void Awake()
@@ -73,6 +85,9 @@ public class FighterController : MonoBehaviour
         hasTeamSuper = enableTeamSuper;
         currentHealth = data.maxHealth;
         superBars = 0;
+        superMeter = 0f;
+        assistCharges = 1;
+        assistMeter = 0f;
         ashMeter = 0;
         isGrounded = true;
         // Por si isPlayerOne cambió en el Inspector después de Awake
@@ -133,6 +148,13 @@ public class FighterController : MonoBehaviour
             LightAttack();
         }
 
+        // Patada (U): más daño y más alcance que el puño, y vale
+        // de pie, agachado y en el aire, igual que el puño.
+        if (input.GetKickDown() && !isAttacking)
+        {
+            KickAttack();
+        }
+
         // Súper de equipo, solo si la historia lo desbloqueó
         if (input.GetSuperDown())
         {
@@ -177,19 +199,44 @@ public class FighterController : MonoBehaviour
 
     void LightAttack()
     {
-        isAttacking = true;
-        if (HasAnimator()) animator.SetTrigger("LightAttack");
-        // El ataque hace daño aunque no haya animación: se enciende
-        // la hitbox 0.25s y se apaga. Sin esto, J no hacía nada.
-        StartCoroutine(AttackCoroutine());
+        // Puño: vale de pie, agachado y en el aire.
+        StartAttack(20 + data.fuerza * 4, 0.25f, new Vector3(0.8f, IsCrouchingNow() ? -0.2f : 0.2f, 0f), "LightAttack");
     }
 
-    IEnumerator AttackCoroutine()
+    void KickAttack()
     {
-        var hitboxManager = GetComponentInChildren<HitboxManager>();
-        if (hitboxManager != null) hitboxManager.EnableHitbox();
-        yield return new WaitForSeconds(0.25f);
-        if (hitboxManager != null) hitboxManager.DisableHitbox();
+        // Patada: más daño y más alcance que el puño, también
+        // vale de pie, agachado y en el aire.
+        StartAttack(30 + data.fuerza * 5, 0.3f, new Vector3(1.0f, IsCrouchingNow() ? -0.2f : 0.2f, 0f), "Kick");
+    }
+
+    bool IsCrouchingNow()
+    {
+        return input != null && input.GetCrouch() && isGrounded;
+    }
+
+    void StartAttack(int damage, float duration, Vector3 hitboxPos, string trigger)
+    {
+        isAttacking = true;
+        if (HasAnimator() && HasTrigger(trigger)) animator.SetTrigger(trigger);
+        else if (HasAnimator() && HasTrigger("LightAttack")) animator.SetTrigger("LightAttack");
+        // El ataque hace daño aunque no haya animación: se enciende
+        // la hitbox y se apaga. Sin esto, J no hacía nada.
+        StartCoroutine(AttackCoroutine(damage, duration, hitboxPos));
+    }
+
+    IEnumerator AttackCoroutine(int damage, float duration, Vector3 hitboxPos)
+    {
+        var hitboxGO = GetComponentInChildren<HitboxManager>();
+        if (hitboxGO != null)
+        {
+            hitboxGO.transform.localPosition = hitboxPos;
+            var col = hitboxGO.GetComponent<BoxCollider2D>();
+            if (col != null) col.size = new Vector2(1.4f, 0.8f);
+            hitboxGO.EnableHitbox(damage);
+        }
+        yield return new WaitForSeconds(duration);
+        if (hitboxGO != null) hitboxGO.DisableHitbox();
         isAttacking = false;
     }
 
@@ -263,6 +310,24 @@ public class FighterController : MonoBehaviour
             currentHealth = 0;
             if (HasAnimator()) animator.SetTrigger("KO");
             // BattleManager detecta esto y cambia al siguiente personaje del equipo
+        }
+    }
+
+    public void AddAssistHit()
+    {
+        // Cada golpe al rival llena la barra azul: 6 golpes = 1
+        // asistencia guardada, hasta 3.
+        if (assistCharges >= 3)
+        {
+            assistMeter = 1f;
+            return;
+        }
+        assistMeter += 1f / AssistHitsPerCharge;
+        if (assistMeter >= 1f)
+        {
+            assistMeter = 0f;
+            assistCharges++;
+            Debug.Log($"{data.displayName} cargó una asistencia: {assistCharges}/3. Pulsa L para usarla.");
         }
     }
 

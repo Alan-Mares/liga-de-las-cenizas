@@ -197,7 +197,7 @@ public static class SetupAnimators
         AddParam(controller, "Speed", AnimatorControllerParameterType.Float);
         AddParam(controller, "IsGrounded", AnimatorControllerParameterType.Bool);
         AddParam(controller, "IsCrouching", AnimatorControllerParameterType.Bool);
-        foreach (string t in new[] { "LightAttack", "Jump", "TeamSuper", "Hurt", "KO", "AssistAttack" })
+        foreach (string t in new[] { "LightAttack", "Kick", "Jump", "TeamSuper", "Hurt", "KO", "AssistAttack" })
             AddParam(controller, t, AnimatorControllerParameterType.Trigger);
 
         AnimatorStateMachine sm = controller.layers[0].stateMachine;
@@ -207,6 +207,13 @@ public static class SetupAnimators
             AnimatorState st = sm.AddState(kv.Key);
             st.motion = kv.Value;
             states[kv.Key] = st;
+        }
+        // Patada: no hay hoja propia, reutiliza el clip de puño.
+        if (!states.ContainsKey("Kick") && clips.TryGetValue("LightAttack", out var lightClip))
+        {
+            AnimatorState kickSt = sm.AddState("Kick");
+            kickSt.motion = lightClip;
+            states["Kick"] = kickSt;
         }
 
         if (states.TryGetValue("Idle", out var idle))
@@ -227,6 +234,7 @@ public static class SetupAnimators
 
         // Triggers desde Any State; al terminar vuelven a Idle.
         LinkTrigger(sm, states, "LightAttack", "LightAttack");
+        LinkTrigger(sm, states, "Kick", "Kick");
         LinkTrigger(sm, states, "Jump", "Jump");
         LinkTrigger(sm, states, "TeamSuper", "TeamSuper");
         LinkTrigger(sm, states, "Hurt", "Hurt");

@@ -70,6 +70,15 @@ public class FighterInput
         return Input.GetKeyDown(KeyCode.UpArrow);
     }
 
+    public bool GetKickDown()
+    {
+        if (GetPadButtonDown(PadButton.Light)) return false; // en mando, J/U es el mismo botón
+        // P1: U (patada). P2: Shift derecho.
+        if (isPlayerOne)
+            return Input.GetKeyDown(KeyCode.U);
+        return Input.GetKeyDown(KeyCode.RightShift);
+    }
+
     public bool GetLightDown()
     {
         if (GetPadButtonDown(PadButton.Light)) return true;

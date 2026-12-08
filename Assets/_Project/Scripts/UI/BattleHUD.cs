@@ -10,6 +10,8 @@ public class BattleHUD : MonoBehaviour
     [SerializeField] private Slider healthBarP1;
     [SerializeField] private TMP_Text superBarsTextP1;
     [SerializeField] private Slider ashBarP1;
+    [SerializeField] private Slider assistBarP1;
+    [SerializeField] private TMP_Text assistTextP1;
     [SerializeField] private GameObject teamSuperIconP1;
 
     [Header("Jugador 2")]
@@ -42,6 +44,17 @@ public class BattleHUD : MonoBehaviour
 
         if (isP1 && ashBarP1 != null)
             ashBarP1.value = fighter.ashMeter / 100f;
+    }
+
+    public void UpdateAssist(FighterController fighter)
+    {
+        if (fighter == null) return;
+        // La barra azul es la de ceniza reutilizada: 6 golpes = 1 carga.
+        var bar = assistBarP1 != null ? assistBarP1 : ashBarP1;
+        if (bar != null)
+            bar.value = fighter.assistMeter;
+        if (assistTextP1 != null)
+            assistTextP1.text = "Asistencia " + new string('●', fighter.assistCharges) + new string('○', 3 - fighter.assistCharges);
     }
 
     public void SetTeamSuperAvailable(bool available)
