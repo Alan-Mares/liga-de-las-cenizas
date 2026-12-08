@@ -131,17 +131,18 @@ public class BattleManager : MonoBehaviour
     /// </summary>
     public bool CheckTeamSuper()
     {
-        if (GameManager.Instance == null) return false;
+        // En Battle directa no hay GameManager: si el equipo trae
+        // a Kael y Mira, el súper está disponible para probarlo.
+        // En la historia completa, además pide el perk de vínculo.
+        bool hasKael = playerTeam.Exists(f => f != null && f.fighterId == "Kael");
+        bool hasMira = playerTeam.Exists(f => f != null && f.fighterId == "Mira");
+        if (GameManager.Instance == null) return hasKael && hasMira;
 
-        bool hasKael = GameManager.Instance.PartyContains("Kael");
-        bool hasMira = GameManager.Instance.PartyContains("Mira");
         bool hasBond = GameManager.Instance.HasPerk(TeamSuperPerkId);
-
-        // Si la party aún no se cargó en GameManager, revisa playerTeam directamente.
-        if (GameManager.Instance.currentParty.Count == 0)
+        if (GameManager.Instance.currentParty.Count > 0)
         {
-            hasKael = playerTeam.Exists(f => f != null && f.fighterId == "Kael");
-            hasMira = playerTeam.Exists(f => f != null && f.fighterId == "Mira");
+            hasKael = GameManager.Instance.PartyContains("Kael");
+            hasMira = GameManager.Instance.PartyContains("Mira");
         }
 
         return hasKael && hasMira && hasBond;
@@ -206,7 +207,7 @@ public class BattleManager : MonoBehaviour
         var rb = go.AddComponent<Rigidbody2D>();
         rb.bodyType = RigidbodyType2D.Dynamic;
         rb.constraints = RigidbodyConstraints2D.FreezeRotation;
-        rb.gravityScale = 3f;
+        rb.gravityScale = 4f;
         var hurtbox = go.AddComponent<CapsuleCollider2D>();
         hurtbox.size = new Vector2(0.8f, 1.8f);
         hurtbox.direction = CapsuleDirection2D.Vertical;
@@ -321,7 +322,10 @@ public class BattleManager : MonoBehaviour
         if (assistAnimator != null) assistAnimator.SetTrigger("AssistAttack");
 
         Debug.Log($"{assistData.displayName} entra como asistencia.");
-        yield return new WaitForSeconds(1.2f);
+        // La asistencia sí pega: daño directo al rival tras entrar.
+        yield return new WaitForSeconds(0.3f);
+        if (currentP2 != null) currentP2.TakeDamage(80, assist.transform);
+        yield return new WaitForSeconds(0.9f);
 
         if (assist != null) Destroy(assist.gameObject);
     }

@@ -14,7 +14,7 @@ public class FighterController : MonoBehaviour
 
     [Header("Movimiento")]
     [SerializeField] private float moveSpeed = 6f;
-    [SerializeField] private float jumpForce = 13f;
+    [SerializeField] private float jumpForce = 12f;
     [SerializeField] private float groundCheckRadius = 0.15f;
 
     [Header("Escenario")]
@@ -25,6 +25,7 @@ public class FighterController : MonoBehaviour
     public FighterData data;
     public int currentHealth;
     public int superBars; // 0 a 3
+    public float superMeter; // 0 a 1: llena una barra al llegar a 1
     public float ashMeter; // 0 a 100, comeback
     public bool hasTeamSuper; // Viene de la historia, ver sección D
     public bool isPlayerOne = true;
@@ -126,6 +127,13 @@ public class FighterController : MonoBehaviour
         {
             TryTeamSuper();
         }
+
+        // Asistencia (L): nadie la llamaba, por eso no hacía nada.
+        if (input.GetAssistDown())
+        {
+            var bm = FindFirstObjectByType<BattleManager>();
+            if (bm != null) bm.CallAssist();
+        }
     }
 
     void FixedUpdate()
@@ -186,11 +194,23 @@ public class FighterController : MonoBehaviour
 
     public void TryTeamSuper()
     {
-        if (!hasTeamSuper) return;
-        if (superBars < 3) return;
+        if (!hasTeamSuper)
+        {
+            Debug.Log($"Súper no disponible: hasTeamSuper={hasTeamSuper}, barras={superBars}/3.");
+            return;
+        }
+        if (superBars < 3)
+        {
+            Debug.Log($"Súper no listo: barras={superBars}/3. Pega con J para llenarlas.");
+            return;
+        }
 
         superBars = 0;
+        superMeter = 0f;
         if (HasAnimator()) animator.SetTrigger("TeamSuper");
+        // El súper sí hace daño visible al rival.
+        var foe = opponent != null ? opponent.GetComponent<FighterController>() : null;
+        if (foe != null) foe.TakeDamage(200, transform);
         Debug.Log($"{data.displayName} activa Súper de Equipo");
     }
 
@@ -216,8 +236,16 @@ public class FighterController : MonoBehaviour
 
     public void AddSuperMeter(float amount)
     {
-        // amount en barras, ej: 0.5 = media barra
-        superBars = Mathf.Clamp(superBars + (int)amount, 0, 3);
+        // Antes (int)0.5f era 0 y las barras nunca se llenaban.
+        // Ahora se acumula y cada 1.0 es una barra.
+        superMeter += amount;
+        while (superMeter >= 1f && superBars < 3)
+        {
+            superMeter -= 1f;
+            superBars++;
+            Debug.Log($"{data.displayName} barra de súper: {superBars}/3.");
+        }
+        superMeter = Mathf.Clamp(superMeter, 0f, 1f);
     }
 
     // Llamado por Animation Event al final del ataque

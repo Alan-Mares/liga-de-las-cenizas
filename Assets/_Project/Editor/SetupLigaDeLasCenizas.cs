@@ -290,7 +290,7 @@ public static class SetupLigaDeLasCenizas
         Rigidbody2D rb = go.AddComponent<Rigidbody2D>();
         rb.bodyType = RigidbodyType2D.Dynamic;
         rb.constraints = RigidbodyConstraints2D.FreezeRotation;
-        rb.gravityScale = 3f;
+        rb.gravityScale = 4f;
 
         // Hurtbox del cuerpo (el tag Hurtbox lo crea EnsureTag al inicio).
         CapsuleCollider2D hurtbox = go.AddComponent<CapsuleCollider2D>();
@@ -793,7 +793,7 @@ public static class SetupLigaDeLasCenizas
         go.tag = "MainCamera";
         Camera cam = go.AddComponent<Camera>();
         cam.orthographic = true;
-        cam.orthographicSize = 5f;
+        cam.orthographicSize = 3.5f;
         cam.backgroundColor = new Color(0.05f, 0.05f, 0.08f);
         go.transform.position = new Vector3(0f, 0f, -10f);
         return cam;
@@ -923,9 +923,16 @@ public static class SetupLigaDeLasCenizas
         // así que LoadAssetAtPath<Sprite> devolvía null y los
         // prefabs quedaban invisibles. Se corrige el import aquí.
         var importer = AssetImporter.GetAtPath(path) as TextureImporter;
-        if (importer != null && importer.textureType != TextureImporterType.Sprite)
+        if (importer != null)
         {
-            importer.textureType = TextureImporterType.Sprite;
+            // Solo los sprites de luchadores van a 32 PPU: 64px por
+            // frame = personaje de 2 unidades de alto. Fondos, UI y
+            // retratos se quedan con su PPU para no deformarlos.
+            bool isFighterSprite = path.Contains("/Sprites/");
+            if (isFighterSprite && importer.spritePixelsPerUnit != 32f)
+                importer.spritePixelsPerUnit = 32f;
+            if (importer.textureType != TextureImporterType.Sprite)
+                importer.textureType = TextureImporterType.Sprite;
             if (importer.spriteImportMode == SpriteImportMode.None)
                 importer.spriteImportMode = SpriteImportMode.Single;
             importer.SaveAndReimport();

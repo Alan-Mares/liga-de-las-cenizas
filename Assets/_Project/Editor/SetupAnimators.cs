@@ -147,9 +147,15 @@ public static class SetupAnimators
 
         // Las hojas llegaron como Texture Type Default, no Sprite:
         // sin esto el corte no se aplica y el prefab queda invisible.
+        // 32 PPU: cada frame de 64px mide 2 unidades de alto.
         if (importer.textureType != TextureImporterType.Sprite)
         {
             importer.textureType = TextureImporterType.Sprite;
+            importer.SaveAndReimport();
+        }
+        if (importer.spritePixelsPerUnit != 32f)
+        {
+            importer.spritePixelsPerUnit = 32f;
             importer.SaveAndReimport();
         }
 
