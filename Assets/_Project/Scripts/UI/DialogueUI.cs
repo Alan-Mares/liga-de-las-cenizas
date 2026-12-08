@@ -26,6 +26,20 @@ public class DialogueUI : MonoBehaviour
 
     private StoryNode currentNode;
 
+    // Si se entra a la escena Dialogue sin pasar por MainMenuUI
+    // (o si el StartNode inmediato de MainMenu falló), muestra el
+    // nodo actual guardado en GameManager.
+    void Start()
+    {
+        if (currentNode == null && StoryManager.Instance != null)
+        {
+            string nodeId = GameManager.Instance != null
+                ? GameManager.Instance.currentNodeId : "Intro_01";
+            if (string.IsNullOrEmpty(nodeId)) nodeId = "Intro_01";
+            StoryManager.Instance.StartNode(nodeId);
+        }
+    }
+
     public void ShowNode(StoryNode node)
     {
         currentNode = node;

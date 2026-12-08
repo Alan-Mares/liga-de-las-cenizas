@@ -44,7 +44,13 @@ public class StoryManager : MonoBehaviour
         {
             currentNode = node;
             // DialogueUI lo muestra
-            FindObjectOfType<DialogueUI>()?.ShowNode(node);
+            var dialogueUI = FindObjectOfType<DialogueUI>();
+            if (dialogueUI != null) dialogueUI.ShowNode(node);
+            else Debug.LogWarning("[StoryManager] No hay DialogueUI en la escena para mostrar " + nodeId);
+        }
+        else
+        {
+            Debug.LogWarning("[StoryManager] Nodo no encontrado: " + nodeId + ". Nodos cargados: " + nodesById.Count);
         }
     }
 

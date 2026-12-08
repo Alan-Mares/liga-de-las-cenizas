@@ -548,6 +548,7 @@ public static class SetupLigaDeLasCenizas
         dialogueGO.transform.SetParent(canvas.transform, false);
         DialogueUI dialogueUI = dialogueGO.AddComponent<DialogueUI>();
         SerializedObject dialogueSO = new SerializedObject(dialogueUI);
+        dialogueSO.Update();
         dialogueSO.FindProperty("speakerText").objectReferenceValue = speakerText;
         dialogueSO.FindProperty("dialogueText").objectReferenceValue = dialogueText;
         dialogueSO.FindProperty("speakerPortrait").objectReferenceValue = portraitImg;
