@@ -72,7 +72,19 @@ public class DialogueUI : MonoBehaviour
                 && !GameManager.Instance.HasFlag(choice.requiredFlag))
                 continue;
 
-            var btn = Instantiate(choiceButtonPrefab, choicesParent);
+            Button btn;
+            if (choiceButtonPrefab != null)
+            {
+                btn = Instantiate(choiceButtonPrefab, choicesParent);
+            }
+            else
+            {
+                // El prefab del botón no quedó asignado en la escena
+                // Dialogue (mismo problema de serialización del setup):
+                // se crea el botón por código para que las opciones
+                // aparezcan igual.
+                btn = CreateChoiceButton(choicesParent);
+            }
             btn.GetComponentInChildren<TMP_Text>().text = choice.buttonText;
             var captured = choice;
             btn.onClick.AddListener(() => StoryManager.Instance.ChooseOption(captured));
@@ -83,5 +95,29 @@ public class DialogueUI : MonoBehaviour
         {
             Debug.Log("Fin de nodo " + node.nodeId);
         }
+    }
+
+    Button CreateChoiceButton(Transform parent)
+    {
+        var go = new GameObject("ChoiceButton", typeof(RectTransform));
+        go.transform.SetParent(parent, false);
+        var rt = go.GetComponent<RectTransform>();
+        rt.sizeDelta = new Vector2(300f, 60f);
+        var img = go.AddComponent<Image>();
+        img.color = new Color(0.6f, 0.15f, 0.15f, 1f);
+        var btn = go.AddComponent<Button>();
+        btn.targetGraphic = img;
+        var textGO = new GameObject("Text", typeof(RectTransform));
+        textGO.transform.SetParent(go.transform, false);
+        var textRT = textGO.GetComponent<RectTransform>();
+        textRT.anchorMin = Vector2.zero;
+        textRT.anchorMax = Vector2.one;
+        textRT.offsetMin = Vector2.zero;
+        textRT.offsetMax = Vector2.zero;
+        var tmp = textGO.AddComponent<TMP_Text>();
+        tmp.fontSize = 24;
+        tmp.alignment = TMPro.TextAlignmentOptions.Center;
+        tmp.color = Color.white;
+        return btn;
     }
 }

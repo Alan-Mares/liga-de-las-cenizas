@@ -9,7 +9,10 @@ public class MainMenuUI : MonoBehaviour
         // Borra el guardado anterior y empieza en Intro_01
         GameManager.Instance.NewGame();
         SceneManager.LoadScene("Dialogue");
-        StoryManager.Instance.StartNode("Intro_01");
+        // No se llama a StartNode aquí: DialogueUI.Start() muestra
+        // el nodo actual (Intro_01) al entrar a la escena. Llamarlo
+        // justo después de LoadScene fallaba porque DialogueUI aún
+        // no estaba listo ("No hay DialogueUI en la escena").
     }
 
     public void OnContinue()
