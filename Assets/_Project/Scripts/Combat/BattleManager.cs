@@ -56,6 +56,12 @@ public class BattleManager : MonoBehaviour
             playerTeam = new List<FighterData>(GameManager.Instance.currentParty);
         }
 
+        // Si el selector eligió equipo rival para el bot, se usa.
+        if (GameManager.Instance != null && GameManager.Instance.enemyParty.Count > 0)
+        {
+            enemyTeam = new List<FighterData>(GameManager.Instance.enemyParty);
+        }
+
         // Si los equipos vienen vacíos o con nulos (el setup no los
         // guardó en la escena Battle, como pasó con allNodes), se
         // crean en memoria para que el combate arranque igual.
@@ -103,7 +109,7 @@ public class BattleManager : MonoBehaviour
 
         // Conecta el HUD: sin esto las barras se quedaban llenas
         // aunque la vida bajara en consola.
-        hud = FindFirstObjectByType<BattleHUD>();
+        hud = FindAnyObjectByType<BattleHUD>();
         if (hud != null)
         {
             hud.SetMaxHealth(currentP1, true);
@@ -324,7 +330,7 @@ public class BattleManager : MonoBehaviour
         if (battleOver || currentP1 == null || currentP2 == null) return;
 
         // Actualiza las barras de vida, súper y ceniza cada frame.
-        if (hud == null) hud = FindFirstObjectByType<BattleHUD>();
+        if (hud == null) hud = FindAnyObjectByType<BattleHUD>();
         if (hud != null)
         {
             hud.UpdateFighter(currentP1, true);

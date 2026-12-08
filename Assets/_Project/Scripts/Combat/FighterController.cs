@@ -35,6 +35,10 @@ public class FighterController : MonoBehaviour
     public bool useAI; // P2: el bot pelea solo (ataca, bloquea, salta)
     public bool isKO;
     public bool IsAttacking => isAttacking;
+    // Advance Strike (KOF XV): contraataque que absorbe golpes.
+    public bool advanceStrikeActive;
+    private float advanceTimer;
+
     // Patada visible: la hoja de ataque pesado es un puñetazo con
     // arco, no una patada, así que la patada lleva una pierna
     // extendida que se ve al patear (como en KOF 2002: la pierna
@@ -165,7 +169,7 @@ public class FighterController : MonoBehaviour
     {
         if (isKO) return;
         // Cuando la pelea terminó, nadie se mueve ni pega más.
-        var bm = FindFirstObjectByType<BattleManager>();
+        var bm = FindAnyObjectByType<BattleManager>();
         if (bm != null && bm.battleOver) return;
 
         if (advanceStrikeActive)
@@ -298,7 +302,7 @@ public class FighterController : MonoBehaviour
             // Asistencia (L): nadie la llamaba, por eso no hacía nada.
             if (input.GetAssistDown())
             {
-                var bm2 = FindFirstObjectByType<BattleManager>();
+                var bm2 = FindAnyObjectByType<BattleManager>();
                 if (bm2 != null) bm2.CallAssist();
             }
         }
@@ -551,7 +555,7 @@ public class FighterController : MonoBehaviour
         if (HasAnimator() && HasTrigger("TeamSuper")) animator.SetTrigger("TeamSuper");
         // El súper congela el juego un instante antes de salir,
         // como en KOF, y es un especial (roza 1 de vida si se bloquea).
-        var bm = FindFirstObjectByType<BattleManager>();
+        var bm = FindAnyObjectByType<BattleManager>();
         if (bm != null) bm.HitStop(0.3f);
         // El súper sí hace daño visible al rival.
         var foe = opponent != null ? opponent.GetComponent<FighterController>() : null;
@@ -629,7 +633,7 @@ public class FighterController : MonoBehaviour
             float dir = transform.position.x >= attacker.position.x ? 1f : -1f;
             rb.linearVelocity = new Vector2(dir * (strongHit ? 7f : 4f), strongHit ? 2f : 0.5f);
         }
-        var bm = FindFirstObjectByType<BattleManager>();
+        var bm = FindAnyObjectByType<BattleManager>();
         if (bm != null)
         {
             bm.HitStop(strongHit ? 0.09f : 0.05f);
