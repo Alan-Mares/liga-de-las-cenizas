@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 [RequireComponent(typeof(Rigidbody2D))]
@@ -32,7 +33,14 @@ public class FighterController : MonoBehaviour
     private bool isGrounded;
     private bool facingRight = true;
     private bool isAttacking;
+    private int jumpCount;
+    private const int MaxJumps = 2; // Doble salto, no más.
     private FighterInput input;
+
+    bool HasAnimator()
+    {
+        return animator != null && animator.runtimeAnimatorController != null;
+    }
 
     void Awake()
     {
@@ -76,6 +84,7 @@ public class FighterController : MonoBehaviour
         moveInput = input.GetMove();
 
         isGrounded = Physics2D.OverlapCircle(groundCheck.position, groundCheckRadius, groundLayer);
+        if (isGrounded) jumpCount = 0;
 
         // Agacharse: S en P1, flecha abajo en P2. No te mueves ni saltas agachado.
         bool isCrouching = input.GetCrouch() && isGrounded && !isAttacking;
@@ -83,18 +92,21 @@ public class FighterController : MonoBehaviour
 
         AutoFace();
 
-        animator.SetFloat("Speed", Mathf.Abs(moveInput));
-        animator.SetBool("IsGrounded", isGrounded);
-        animator.SetBool("IsCrouching", isCrouching);
+        if (HasAnimator())
+        {
+            animator.SetFloat("Speed", Mathf.Abs(moveInput));
+            animator.SetBool("IsGrounded", isGrounded);
+            animator.SetBool("IsCrouching", isCrouching);
+        }
 
-        if (input.GetJumpDown() && isGrounded && !isAttacking && !isCrouching)
+        if (input.GetJumpDown() && jumpCount < MaxJumps && !isAttacking && !isCrouching)
         {
             Jump();
         }
 
         if (input.GetLightDown() && !isAttacking)
         {
-            animator.SetTrigger("LightAttack");
+            LightAttack();
         }
 
         // Súper de equipo, solo si la historia lo desbloqueó
@@ -117,8 +129,27 @@ public class FighterController : MonoBehaviour
 
     void Jump()
     {
+        jumpCount++;
         rb.linearVelocity = new Vector2(rb.linearVelocity.x, jumpForce);
-        animator.SetTrigger("Jump");
+        if (HasAnimator()) animator.SetTrigger("Jump");
+    }
+
+    void LightAttack()
+    {
+        isAttacking = true;
+        if (HasAnimator()) animator.SetTrigger("LightAttack");
+        // El ataque hace daño aunque no haya animación: se enciende
+        // la hitbox 0.25s y se apaga. Sin esto, J no hacía nada.
+        StartCoroutine(AttackCoroutine());
+    }
+
+    IEnumerator AttackCoroutine()
+    {
+        var hitboxManager = GetComponentInChildren<HitboxManager>();
+        if (hitboxManager != null) hitboxManager.EnableHitbox();
+        yield return new WaitForSeconds(0.25f);
+        if (hitboxManager != null) hitboxManager.DisableHitbox();
+        isAttacking = false;
     }
 
     // Gira automáticamente hacia el oponente, estilo KOF
@@ -147,7 +178,7 @@ public class FighterController : MonoBehaviour
         if (superBars < 3) return;
 
         superBars = 0;
-        animator.SetTrigger("TeamSuper");
+        if (HasAnimator()) animator.SetTrigger("TeamSuper");
         Debug.Log($"{data.displayName} activa Súper de Equipo");
     }
 
@@ -160,13 +191,13 @@ public class FighterController : MonoBehaviour
         // Al recibir daño, se llena Ceniza para comeback
         ashMeter = Mathf.Clamp(ashMeter + finalDamage * 0.15f, 0, 100);
 
-        animator.SetTrigger("Hurt");
+        if (HasAnimator()) animator.SetTrigger("Hurt");
         Debug.Log($"{data.displayName} recibe {finalDamage}. Vida: {currentHealth}");
 
         if (currentHealth <= 0)
         {
             currentHealth = 0;
-            animator.SetTrigger("KO");
+            if (HasAnimator()) animator.SetTrigger("KO");
             // BattleManager detecta esto y cambia al siguiente personaje del equipo
         }
     }

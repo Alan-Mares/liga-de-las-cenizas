@@ -200,6 +200,12 @@ public class BattleManager : MonoBehaviour
         hurtbox.size = new Vector2(0.8f, 1.8f);
         hurtbox.direction = CapsuleDirection2D.Vertical;
         go.AddComponent<Animator>();
+        // Si el FighterData ya tiene AnimatorController (tras correr
+        // Setup Animaciones), el luchador provisional muestra el
+        // personaje real animado en vez del cuadro de color.
+        var fallbackAnimator = go.GetComponent<Animator>();
+        if (fallbackAnimator != null && data.animatorController != null)
+            fallbackAnimator.runtimeAnimatorController = data.animatorController;
 
         var groundCheck = new GameObject("GroundCheck");
         groundCheck.transform.SetParent(go.transform);

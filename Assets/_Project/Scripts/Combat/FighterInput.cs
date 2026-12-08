@@ -51,15 +51,24 @@ public class FighterInput
         try { return Input.GetAxisRaw("Horizontal_P2"); } catch { return 0f; }
     }
 
+    // Input.GetButtonDown tira ArgumentException si el eje no existe
+    // en el Input Manager (pasa con Jump_P2, Fire1_P2, Fire2_P2).
+    // Sin este guard, la consola se llena de errores cada frame.
+    static bool SafeGetButtonDown(string axisName)
+    {
+        try { return Input.GetButtonDown(axisName); }
+        catch { return false; }
+    }
+
     public bool GetJumpDown()
     {
         if (GetPadButtonDown(PadButton.Jump)) return true;
         // P1: W o Espacio. P2: flecha arriba.
         if (isPlayerOne)
             return Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.Space)
-                || Input.GetButtonDown("Jump");
+                || SafeGetButtonDown("Jump");
         return Input.GetKeyDown(KeyCode.UpArrow)
-            || Input.GetButtonDown("Jump_P2");
+            || SafeGetButtonDown("Jump_P2");
     }
 
     public bool GetLightDown()
@@ -67,8 +76,8 @@ public class FighterInput
         if (GetPadButtonDown(PadButton.Light)) return true;
         // P1: J (ataque ligero). P2: tecla 1 del teclado numérico / Fire1_P2.
         if (isPlayerOne)
-            return Input.GetKeyDown(KeyCode.J) || Input.GetButtonDown("Fire1");
-        return Input.GetButtonDown("Fire1_P2");
+            return Input.GetKeyDown(KeyCode.J) || SafeGetButtonDown("Fire1");
+        return SafeGetButtonDown("Fire1_P2");
     }
 
     public bool GetSuperDown()
@@ -76,8 +85,8 @@ public class FighterInput
         if (GetPadButtonDown(PadButton.Super)) return true;
         // P1: K (Súper de Equipo). P2: Fire2_P2.
         if (isPlayerOne)
-            return Input.GetKeyDown(KeyCode.K) || Input.GetButtonDown("Fire2");
-        return Input.GetButtonDown("Fire2_P2");
+            return Input.GetKeyDown(KeyCode.K) || SafeGetButtonDown("Fire2");
+        return SafeGetButtonDown("Fire2_P2");
     }
 
     public bool GetAssistDown()
