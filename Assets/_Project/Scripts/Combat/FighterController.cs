@@ -18,8 +18,8 @@ public class FighterController : MonoBehaviour
     [SerializeField] private float groundCheckRadius = 0.15f;
 
     [Header("Escenario")]
-    [SerializeField] private float stageMinX = -8.5f;
-    [SerializeField] private float stageMaxX = 8.5f;
+    [SerializeField] private float stageMinX = -5f;
+    [SerializeField] private float stageMaxX = 5f;
 
     [Header("Stats")]
     public FighterData data;
@@ -141,9 +141,19 @@ public class FighterController : MonoBehaviour
         // Movimiento horizontal con Rigidbody2D
         rb.linearVelocity = new Vector2(moveInput * moveSpeed, rb.linearVelocity.y);
 
-        // Límite del escenario, no salir de la pantalla
+        // Límite del escenario: la cámara, con 1.2 de margen a
+        // cada lado, así ninguno se sale de la pantalla y los dos
+        // siempre están visibles.
+        float minX = stageMinX, maxX = stageMaxX;
+        var cam = Camera.main;
+        if (cam != null && cam.orthographic)
+        {
+            float halfW = cam.orthographicSize * cam.aspect;
+            minX = -halfW + 1.2f;
+            maxX = halfW - 1.2f;
+        }
         Vector2 clampedPos = rb.position;
-        clampedPos.x = Mathf.Clamp(clampedPos.x, stageMinX, stageMaxX);
+        clampedPos.x = Mathf.Clamp(clampedPos.x, minX, maxX);
         rb.position = clampedPos;
     }
 

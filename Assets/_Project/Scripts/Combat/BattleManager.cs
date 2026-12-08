@@ -322,12 +322,40 @@ public class BattleManager : MonoBehaviour
         if (assistAnimator != null) assistAnimator.SetTrigger("AssistAttack");
 
         Debug.Log($"{assistData.displayName} entra como asistencia.");
-        // La asistencia sí pega: daño directo al rival tras entrar.
-        yield return new WaitForSeconds(0.3f);
-        if (currentP2 != null) currentP2.TakeDamage(80, assist.transform);
-        yield return new WaitForSeconds(0.9f);
+        // La asistencia lanza un poder: un proyectil hacia el rival.
+        yield return new WaitForSeconds(0.2f);
+        SpawnAssistProjectile(assist, assistData);
+        yield return new WaitForSeconds(1.0f);
 
         if (assist != null) Destroy(assist.gameObject);
+    }
+
+    void SpawnAssistProjectile(FighterController assist, FighterData assistData)
+    {
+        if (assist == null || currentP2 == null) return;
+        var go = new GameObject("AssistPower");
+        float dir = currentP2.transform.position.x > assist.transform.position.x ? 1f : -1f;
+        go.transform.position = assist.transform.position + new Vector3(dir * 0.8f, 0.2f, 0f);
+
+        var tex = new Texture2D(16, 16);
+        var pixels = new Color[16 * 16];
+        for (int i = 0; i < pixels.Length; i++) pixels[i] = Color.white;
+        tex.SetPixels(pixels);
+        tex.Apply();
+        var sprite = Sprite.Create(tex, new Rect(0, 0, 16, 16), new Vector2(0.5f, 0.5f), 16f);
+        var sr = go.AddComponent<SpriteRenderer>();
+        sr.sprite = sprite;
+        sr.color = assistData.fighterId == "Mira" ? new Color(0.7f, 0.3f, 1f)
+            : assistData.fighterId == "Ren" ? new Color(1f, 0.6f, 0.2f)
+            : Color.yellow;
+        go.transform.localScale = new Vector3(2f, 2f, 1f);
+
+        var proj = go.AddComponent<AssistProjectile>();
+        proj.target = currentP2;
+        proj.attacker = assist.transform;
+        proj.damage = 80;
+        proj.speed = 12f;
+        Debug.Log($"{assistData.displayName} lanza su poder.");
     }
 
     void EndBattle(bool playerWon)
