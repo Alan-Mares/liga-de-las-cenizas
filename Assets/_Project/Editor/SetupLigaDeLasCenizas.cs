@@ -919,7 +919,26 @@ public static class SetupLigaDeLasCenizas
     static Sprite LoadSprite(string path)
     {
         if (string.IsNullOrEmpty(path)) return null;
+        // Los PNG llegaron como Texture Type Default (no Sprite),
+        // así que LoadAssetAtPath<Sprite> devolvía null y los
+        // prefabs quedaban invisibles. Se corrige el import aquí.
+        var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+        if (importer != null && importer.textureType != TextureImporterType.Sprite)
+        {
+            importer.textureType = TextureImporterType.Sprite;
+            if (importer.spriteImportMode == SpriteImportMode.None)
+                importer.spriteImportMode = SpriteImportMode.Single;
+            importer.SaveAndReimport();
+        }
         Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        if (sprite == null)
+        {
+            // Hoja cortada en Multiple: el primer frame es el sprite.
+            foreach (var obj in AssetDatabase.LoadAllAssetsAtPath(path))
+            {
+                if (obj is Sprite s) { sprite = s; break; }
+            }
+        }
         if (sprite == null)
         {
             Debug.LogWarning("[Setup Liga] No se encontró el sprite en " + path +

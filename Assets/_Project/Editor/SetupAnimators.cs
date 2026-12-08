@@ -145,6 +145,14 @@ public static class SetupAnimators
         var importer = (TextureImporter)AssetImporter.GetAtPath(path);
         if (importer == null || frames <= 0) return;
 
+        // Las hojas llegaron como Texture Type Default, no Sprite:
+        // sin esto el corte no se aplica y el prefab queda invisible.
+        if (importer.textureType != TextureImporterType.Sprite)
+        {
+            importer.textureType = TextureImporterType.Sprite;
+            importer.SaveAndReimport();
+        }
+
         var factory = new SpriteDataProviderFactories();
         var provider = factory.GetSpriteEditorDataProviderFromObject(importer);
         if (provider == null) return;
