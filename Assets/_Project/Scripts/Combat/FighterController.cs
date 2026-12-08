@@ -83,7 +83,19 @@ public class FighterController : MonoBehaviour
         // Teclado o mando, lo decide FighterInput: si hay mando, manda el mando.
         moveInput = input.GetMove();
 
-        isGrounded = Physics2D.OverlapCircle(groundCheck.position, groundCheckRadius, groundLayer);
+        // El GroundCheck estaba detectando el propio collider del
+        // luchador, así que isGrounded siempre era true y el salto
+        // se reseteaba cada frame (saltos infinitos). Ahora se
+        // ignoran los colliders propios y de los hijos.
+        isGrounded = false;
+        var hits = Physics2D.OverlapCircleAll(groundCheck.position, groundCheckRadius, groundLayer);
+        foreach (var hit in hits)
+        {
+            if (hit == null) continue;
+            if (hit.transform == transform || hit.transform.IsChildOf(transform)) continue;
+            isGrounded = true;
+            break;
+        }
         if (isGrounded) jumpCount = 0;
 
         // Agacharse: S en P1, flecha abajo en P2. No te mueves ni saltas agachado.

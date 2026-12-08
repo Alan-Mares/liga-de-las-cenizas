@@ -63,12 +63,11 @@ public class FighterInput
     public bool GetJumpDown()
     {
         if (GetPadButtonDown(PadButton.Jump)) return true;
-        // P1: W o Espacio. P2: flecha arriba.
+        // Solo W en P1 (sin Espacio) y solo flecha arriba en P2.
+        // Antes Espacio y el eje Jump también saltaban.
         if (isPlayerOne)
-            return Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.Space)
-                || SafeGetButtonDown("Jump");
-        return Input.GetKeyDown(KeyCode.UpArrow)
-            || SafeGetButtonDown("Jump_P2");
+            return Input.GetKeyDown(KeyCode.W);
+        return Input.GetKeyDown(KeyCode.UpArrow);
     }
 
     public bool GetLightDown()
