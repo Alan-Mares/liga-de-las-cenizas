@@ -17,7 +17,7 @@ GLV = C(34, 30, 40); GLV_S = C(20, 18, 26); GLV_H = C(84, 76, 96)
 ORG = C(255, 140, 32); GOLD = C(246, 196, 64); AMBER = C(255, 172, 20)
 PANT = C(58, 50, 68); PANT_S = C(34, 28, 44); PANT_H = C(88, 78, 102)
 BOOT = C(72, 60, 52); BOOT_S = C(40, 32, 30); BOOT_H = C(108, 90, 74)
-FR = C(214, 46, 38); FO = C(255, 124, 30); FY = C(255, 205, 80); FW = C(255, 245, 205)
+FR = C(200, 150, 20); FO = C(255, 217, 77); FY = C(255, 235, 150); FW = C(255, 250, 225)  # Luz (1, 0.85, 0.3)
 ASH = C(150, 140, 140); ASH_D = C(96, 88, 92)
 # --- paleta MIRA ---
 HAIR = C(200, 40, 34); HAIR_S = C(132, 24, 32); HAIR_H = C(248, 112, 66)
@@ -283,26 +283,61 @@ def render(P):
 
 # ---------------- ANIMACIONES MIRA ----------------
 PX = PIVOT_X
-def fireball(d, x, y, s, seed=0):
+def rays(d, cx, cy, s, seed=0):
+    """Luz: rayos en estrella con destello blanco en el centro."""
     rng = random.Random(SEED + seed)
-    flame(d, x, y, s, (-1, 0), 3.2, rng)
-    d.point(rp((x + s * .4, y - s * .4)), fill=FW)
+    for k in range(8):
+        a = math.pi * k / 4 + rng.uniform(-.15, .15)
+        L = s * (1.6 if k % 2 == 0 else 1.0)
+        d.line([rp((cx, cy)), rp((cx + L * math.cos(a), cy + L * math.sin(a)))],
+               fill=FY if k % 2 == 0 else FW, width=1)
+    disc(d, rp((cx, cy)), max(1, int(s * .35)), FW)
+
+def el_ambient(i, k=3, ax=12, aw=30, base=52, span=28):
+    """Destellos de luz flotando (ambiente del idle/super)."""
+    def fx(d, J):
+        for j in range(k):
+            x = ax + (j * 11 + i * 3) % aw
+            y = base - ((i * 5 + j * 9) % span)
+            d.point((x, y), fill=FW if j % 2 else FY)
+            if j % 2 == 0: d.point((x + 1, y), fill=FY)
+    return fx
+
+def lightball(d, x, y, s, seed=0):
+    """Orbe de luz: núcleo blanco, halo dorado y rayos cortos."""
+    disc(d, rp((x, y)), s, FO)
+    disc(d, rp((x, y)), s * .6, FY)
+    disc(d, rp((x, y)), s * .3, FW)
+    for k in range(4):
+        a = math.pi * k / 2 + .4
+        d.line([rp((x, y)), rp((x + s * 2 * math.cos(a), y + s * 2 * math.sin(a)))], fill=FY, width=1)
+
 def jet(d, x, y, s, m=4, ang=(1, -.05), seed=0):
-    flame(d, x, y, s, ang, m, random.Random(SEED + seed))
+    """Chorro de luz hacia adelante: líneas doradas y destello."""
+    for dy, col in ((-2, FY), (0, FW), (2, FY)):
+        d.line([(x, y + dy), (x + s * m, y + dy)], fill=col)
+    spark(d, x + s * m * .6, y, 3)
 def hand_fx(which, fn):
     return lambda d, J: fn(d, J[which][0], J[which][1])
 def glowM(r, cy=36):
-    return lambda d, J: (dither(d, PX, cy, r, C(255, 132, 32)), dither(d, PX, cy, r * .6, C(255, 205, 80)))
+    return lambda d, J: (dither(d, PX, cy, r, FO), dither(d, PX, cy, r * .6, FY))
 def ringM(r):
     return lambda d, J: d.ellipse([PX - r, 57 - r // 3, PX + r, 60 + r // 4], outline=FY)
-def auraM(size, seed=0): return aura(size, seed, PX)
+def auraM(size, seed=0):
+    """Aura de luz: rayos subiendo desde el suelo."""
+    def fx(d, J):
+        rng = random.Random(SEED + seed)
+        for x in range(PX - 16, PX + 17, 4):
+            h = size * (0.7 + rng.random() * .6)
+            rays(d, x, 57 - h * .3, h * .3, seed + x)
+    return fx
 def wave(d, J):
     x, y = J['fh'][0] + 3, J['fh'][1]
     for k, col in ((1, FR), (.75, FO), (.5, FY), (.25, FW)):
         h = 15 * k
         d.polygon([(x, y - 1), (63, int(y - h)), (63, int(y + h))], fill=col)
     for i, dy in enumerate((-9, -4, 3, 9)):
-        flame(d, x + 12 + i * 8, y + dy, 3 - i * .3, (1, dy * .02), 3.4, random.Random(SEED + i))
+        spark(d, x + 12 + i * 8, y + dy, 3)
 def cone_start(d, J):
     x, y = J['fh'][0] + 2, J['fh'][1]
     jet(d, x, y, 4, 3.4, (1, -.05), 3)
@@ -310,11 +345,15 @@ def cone_start(d, J):
 
 anims = {}
 GUARD = dict(f=(6, 0), b=(-7, 0), fa=(10, -3, 1), ba=(3, 4, 1))
-anims['idle'] = [dict(GUARD, hh=[19, 18.5, 17.5, 18.5][i], lean=5, tw=[0, 1, 1.5, 1][i],
-                      fa=(10, -3 + [0, .5, 1, .5][i], 1),
-                      fxb=embers(i, 3, 12, 30, 52, 28),
-                      fxf=hand_fx('fh', lambda d, x, y, i=i: flame(d, x + 1, y - 2, [1.5, 2, 2.5, 2][i], (-.2, -1), 2.6, random.Random(SEED + i))))
-                 for i in range(4)]
+# Respiración de 6 frames: ciclo en coseno (pecho alto en el frame 0,
+# bajo en el 3, alto otra vez en el 6), así el frame 6 empalma con el 1
+# sin salto brusco. Respiran el pecho, los brazos, la cabeza y la coleta.
+anims['idle'] = [dict(GUARD, hh=[19.6, 19.3, 18.7, 18.4, 18.7, 19.3][i], lean=5 + [-1, -.5, .5, 1, .5, -.5][i],
+                      tw=[1.3, .65, -.65, -1.3, -.65, .65][i],
+                      fa=(10, -3 + [.4, .2, -.2, -.4, -.2, .2][i], 1),
+                      fxb=el_ambient(i, 3, 12, 30, 52, 28),
+                      fxf=hand_fx('fh', lambda d, x, y, i=i: rays(d, x + 1, y - 2, [1.5, 2, 2.5, 2, 1.5, 1][i], i)))
+                 for i in range(6)]
 
 def walkpose(i):
     def foot(u):
@@ -328,12 +367,16 @@ def walkpose(i):
 anims['walk'] = [walkpose(i) for i in range(6)]
 
 anims['light_attack'] = [
-    dict(hx=-1, hh=18, lean=0, f=(6, 0), b=(-8, 0), fa=(4, -2, 1), ba=(2, 4, 1), tw=2,
-         fxf=FF(2, 'fh', (-.3, -1), 2.6, seed=1)),
+    # 0 anticipación: el cuerpo se echa atrás y el brazo se recoge
+    dict(hx=-2, hh=18, lean=-2, f=(6, 0), b=(-8, 0), fa=(3, -2, 1), ba=(2, 4, 1), tw=3),
+    # 1 salida: empieza el avance
+    dict(hx=0, hh=18, lean=6, f=(8, 0), b=(-8, 0), fa=(8, -3, 1), ba=(1, 5, 1), tw=1),
+    # 2 golpe: puño extendido con chorro de luz
     dict(hx=2, hh=18, lean=12, f=(10, 0), b=(-8, 0), fa=(15, -3, 1), ba=(1, 5, 1), face='s', tw=-2,
          fxf=hand_fx('fh', lambda d, x, y: jet(d, x + 2, y, 2.6, 4, seed=2))),
+    # 3 recogida
     dict(hx=1, hh=18.5, lean=7, f=(8, 0), b=(-7, 0), fa=(9, -3, 1), ba=(2, 4, 1), tw=0,
-         fxf=hand_fx('fh', lambda d, x, y: flame(d, x + 1, y - 2, 1.8, (-.2, -1), 2.6, random.Random(SEED + 5)))),
+         fxf=hand_fx('fh', lambda d, x, y: rays(d, x + 1, y - 2, 1.8, 5))),
 ]
 
 anims['heavy_attack'] = [
@@ -350,16 +393,16 @@ anims['heavy_attack'] = [
 
 anims['special'] = [
     dict(hx=-2, hh=16, lean=4, f=(8, 0), b=(-8, 0), fa=(8, -4, 1), ba=(7, -1, 1), face='s',
-         fxf=hand_fx('fh', lambda d, x, y: fireball(d, x + 3, y, 2.5, 1))),
+         fxf=hand_fx('fh', lambda d, x, y: lightball(d, x + 3, y, 2.5, 1))),
     dict(hx=-3, hh=15, lean=-2, f=(8, 0), b=(-9, 0), fa=(6, -4, 1), ba=(5, -2, 1), face='s', tw=2,
-         fxf=hand_fx('fh', lambda d, x, y: fireball(d, x + 4, y, 4, 2))),
+         fxf=hand_fx('fh', lambda d, x, y: lightball(d, x + 4, y, 4, 2))),
     dict(hx=1, hh=16, lean=12, f=(11, 0), b=(-9, 0), fa=(14, -3, 1), ba=(11, -1, 1), face='s', tw=-3,
-         fxf=hand_fx('fh', lambda d, x, y: (fireball(d, x + 7, y, 5, 3), burst(d, x + 3, y, 3, 6)))),
+         fxf=hand_fx('fh', lambda d, x, y: (lightball(d, x + 7, y, 5, 3), burst(d, x + 3, y, 3, 6)))),
     dict(hx=1, hh=16.5, lean=10, f=(10, 0), b=(-9, 0), fa=(13, -3, 1), ba=(10, -1, 1), face='s', tw=-3,
          fxf=lambda d, J: (streaks(d, J['fh'][0] + 4, 52, [J['fh'][1] - 3, J['fh'][1] + 3], (FO, FY)),
-                           fireball(d, 57, J['fh'][1], 5, 4))),
+                           lightball(d, 57, J['fh'][1], 5, 4))),
     dict(hx=0, hh=17.5, lean=7, f=(8, 0), b=(-8, 0), fa=(10, -3, 1), ba=(3, 4, 1), tw=1,
-         fxf=combo(embers(1, 4, 30, 22, 46, 18), hand_fx('fh', lambda d, x, y: spark(d, x + 3, y, 3)))),
+         fxf=combo(el_ambient(1, 4, 30, 22, 46, 18), hand_fx('fh', lambda d, x, y: spark(d, x + 3, y, 3)))),
 ]
 
 anims['hit'] = [
@@ -381,16 +424,16 @@ anims['super'] = [
     dict(hx=-1, hh=13, lean=10, f=(9, 0), b=(-8, 0), fa=(5, 6, 1), ba=(1, 6, 1), face='s', tw=2, fxb=auraM(8, 1)),
     dict(hx=0, hh=19, lean=0, f=(8, 0), b=(-8, 0), fa=(8, 3, 1), ba=(-7, 3, -1), head=(0, -1), face='s', tw=3,
          fxb=combo(glowM(14), auraM(12, 2), ringM(14)),
-         fxf=combo(FF(3, 'fh', (-.2, -1), 2.8, seed=1), FF(3, 'bh', (-.2, -1), 2.8, seed=2))),
+         fxf=combo(hand_fx('fh', lambda d, x, y: rays(d, x, y, 3, 1)), hand_fx('bh', lambda d, x, y: rays(d, x, y, 3, 2)))),
     dict(hh=20, lean=-3, f=(8, 0), b=(-8, 0), fa=(5, -14.5, -1), ba=(-2, -14.5, -1), head=(0, -1), face='s', tw=4,
          fxb=combo(glowM(22, 32), auraM(20, 3), ringM(20)),
-         fxf=combo(FF(4, 'fh', (-.2, -1), 2.8, seed=3), FF(4, 'bh', (-.2, -1), 2.8, seed=4), embers(3, 6, 6, 40, 50, 36))),
+         fxf=combo(hand_fx('fh', lambda d, x, y: rays(d, x, y, 4, 3)), hand_fx('bh', lambda d, x, y: rays(d, x, y, 4, 4)), el_ambient(3, 6, 6, 40, 50, 36))),
     dict(hx=2, hh=17, lean=14, f=(11, 0), b=(-9, 0), fa=(13, -3, 1), ba=(11, 0, 1), face='s', tw=-3,
          fxb=glowM(12, 34), fxf=cone_start),
     dict(hx=2, hh=17, lean=14, f=(11, 0), b=(-9, 0), fa=(13, -3, 1), ba=(11, 0, 1), face='s', tw=-4,
          fxb=glowM(16, 34), fxf=wave),
     dict(hx=0, hh=18, lean=7, f=(8, 0), b=(-8, 0), fa=(8, 6, 1), ba=(4, 7, 1), tw=2,
-         fxb=auraM(6, 4), fxf=embers(4, 6, 10, 38, 48, 30)),
+         fxb=auraM(6, 4), fxf=el_ambient(4, 6, 10, 38, 48, 30)),
 ]
 
 anims['ko'] = [
@@ -430,7 +473,7 @@ anims['kick'] = [
 ]
 
 ORDER = ['idle', 'walk', 'light_attack', 'heavy_attack', 'special', 'hit', 'block', 'super', 'ko', 'victory', 'kick']
-COUNTS = [4, 6, 3, 4, 5, 2, 2, 6, 3, 3, 4]
+COUNTS = [6, 6, 4, 4, 5, 2, 2, 6, 3, 3, 4]
 files = []
 for name, cnt in zip(ORDER, COUNTS):
     assert len(anims[name]) == cnt, name

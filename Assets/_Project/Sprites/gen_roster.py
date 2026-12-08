@@ -8,9 +8,11 @@ Reutiliza el rig de poses de kael_gen.py (render con IK de brazos/piernas,
     colas, alas/aletas, capa, halo, hojas, grietas, placas)
 
 Genera los 17 luchadores nuevos en Assets/_Project/Sprites/<Nombre>/
-con las mismas 10 hojas que los base:
-  idle(4) walk(6) light_attack(3) heavy_attack(4) special(5)
-  hit(2) block(2) super(6) ko(3) victory(3)
+con las mismas 11 hojas que los base:
+  idle(6) walk(6) light_attack(4) heavy_attack(4) special(5)
+  hit(2) block(2) super(6) ko(3) victory(3) kick(4)
+Cada luchador tiene su elemento (EL): la rampa FR/FO/FY/FW da el color
+y la familia EL da la FORMA del efecto en super/special/idle.
 """
 import math, random, os
 from PIL import Image, ImageDraw
@@ -75,6 +77,7 @@ def apply_spec(sp):
         g[key], g[key + '_S'], g[key + '_H'] = b, s, h
     g['FR'], g['FO'], g['FY'], g['FW'] = [C(*c) for c in sp['fx']]
     g['EYE'] = C(*sp['eye'])
+    g['EL'] = sp.get('element', 'fire')
     if 'gold' in sp: g['GOLD'] = C(*sp['gold'])
     if 'org' in sp: g['ORG'] = C(*sp['org'])
     body = dict(BODIES[sp['body']])
@@ -215,6 +218,298 @@ def aura(size, seed=0, cx=28):
         for x in range(cx - 16, cx + 17, 4):
             h = size * (0.7 + rng.random() * .6)
             flame(d, x, 57, h * .32, (rng.uniform(-.2, .2), -1), 3.2 + size / 6, rng)
+    return fx
+
+# ---------------- EFECTOS ELEMENTALES ----------------
+# EL es la familia de forma del elemento activo; la pone apply_spec()
+# desde sp['element']. La rampa FR/FO/FY/FW da el color, la familia
+# da la FORMA: dos luchadores nunca comparten forma y color a la vez.
+EL = 'fire'
+
+def rays(d, cx, cy, s, seed=0):
+    """Luz/Luna: rayos en estrella con destello blanco en el centro."""
+    rng = random.Random(SEED + seed)
+    for k in range(8):
+        a = math.pi * k / 4 + rng.uniform(-.15, .15)
+        L = s * (1.6 if k % 2 == 0 else 1.0)
+        d.line([rp((cx, cy)), rp((cx + L * math.cos(a), cy + L * math.sin(a)))],
+               fill=FY if k % 2 == 0 else FW, width=1)
+    disc(d, rp((cx, cy)), max(1, int(s * .35)), FW)
+
+def shards(d, cx, cy, s, seed=0):
+    """Tierra/Roca/Acero: fragmentos angulares de roca o metal."""
+    rng = random.Random(SEED + seed)
+    cols = (FR, FO, FY)
+    for i in range(6):
+        a = rng.uniform(0, 2 * math.pi); r = s * rng.uniform(.6, 1.3)
+        x, y = cx + r * math.cos(a), cy + r * math.sin(a) * .7
+        w = rng.uniform(2, 4.5)
+        d.polygon([rp((x, y - w)), rp((x + w, y + w * .6)), rp((x - w, y + w * .6))],
+                  fill=cols[i % 3])
+
+def leaves_fx(d, cx, cy, s, seed=0):
+    """Naturaleza/Planta: hojas en rombo flotando alrededor."""
+    rng = random.Random(SEED + seed)
+    cols = (FR, FO, FY)
+    for i in range(7):
+        a = rng.uniform(0, 2 * math.pi); r = s * rng.uniform(.5, 1.4)
+        x, y = cx + r * math.cos(a), cy + r * math.sin(a)
+        c = cols[i % 3]
+        d.polygon([rp((x, y - 2)), rp((x + 2, y)), rp((x, y + 2)), rp((x - 2, y))], fill=c)
+
+def smoke(d, cx, cy, s, seed=0):
+    """Oscuridad: nubes de humo punteadas y volutas violetas."""
+    rng = random.Random(SEED + seed)
+    for i in range(5):
+        a = rng.uniform(0, 2 * math.pi); r = s * rng.uniform(.4, 1.1)
+        x, y = cx + r * math.cos(a), cy + r * math.sin(a) * .8
+        dither(d, x, y, rng.uniform(2, 4), (FR, FO)[i % 2])
+    for i in range(3):
+        y0 = cy - s + i * s * .7
+        pts = [(cx - s + k * s / 4, y0 + math.sin(k) * 2) for k in range(5)]
+        d.line([rp(p) for p in pts], fill=FO, width=1)
+
+def bolt(d, cx, cy, s, seed=0):
+    """Trueno: rayo en zigzag hacia arriba desde la mano."""
+    rng = random.Random(SEED + seed)
+    x, y = cx, cy
+    pts = [(x, y)]
+    for k in range(5):
+        x += rng.uniform(-3, 3) + 4
+        y -= s * .45
+        pts.append((x, y))
+    d.line([rp(p) for p in pts], fill=FY, width=2)
+    d.line([rp(p) for p in pts], fill=FW, width=1)
+    spark(d, cx, cy, 3)
+
+def drops(d, cx, cy, s, seed=0):
+    """Agua: gotas y un arco de ola debajo."""
+    rng = random.Random(SEED + seed)
+    for i in range(6):
+        a = rng.uniform(0, 2 * math.pi); r = s * rng.uniform(.5, 1.3)
+        x, y = cx + r * math.cos(a), cy + r * math.sin(a)
+        disc(d, rp((x, y)), rng.uniform(1, 2), (FO, FY)[i % 2])
+    arc(d, (cx, cy + s * .5), s * .4, s * .9, 200, 340, (FO, FY))
+
+def crystals(d, cx, cy, s, seed=0):
+    """Hielo: cristales en rombo alargado, azul claro y blanco."""
+    rng = random.Random(SEED + seed)
+    for i in range(5):
+        a = rng.uniform(0, 2 * math.pi); r = s * rng.uniform(.5, 1.2)
+        x, y = cx + r * math.cos(a), cy + r * math.sin(a)
+        h = rng.uniform(3, 6); w = rng.uniform(1.5, 2.5)
+        d.polygon([rp((x, y - h)), rp((x + w, y)), rp((x, y + h * .5)), rp((x - w, y))],
+                  fill=(FW, FY)[i % 2])
+
+def claws(d, cx, cy, s, seed=0):
+    """Bestia: tres garras en arco y estela ámbar."""
+    for dy in (-3, 0, 3):
+        arc(d, (cx - 4, cy + dy), 2, s * .8, -30, 30, (FO, FY))
+    streaks(d, cx - s * 2, cx, [cy - 2, cy + 2], (FO, FY))
+
+def motes(d, cx, cy, s, seed=0):
+    """Ceniza: motas grises flotando."""
+    rng = random.Random(SEED + seed)
+    for i in range(10):
+        x = cx + rng.uniform(-s, s); y = cy + rng.uniform(-s, s)
+        d.point(rp((x, y)), fill=(FR, FO, FY)[i % 3])
+
+def el_fx(d, cx, cy, s, seed=0):
+    """Efecto elemental en un punto: la forma depende de EL."""
+    if EL == 'fire':
+        flame(d, cx, cy, s, (-1, -.3), 2.8, random.Random(SEED + seed))
+    elif EL == 'light':
+        rays(d, cx, cy, s, seed)
+    elif EL == 'earth':
+        shards(d, cx, cy, s, seed)
+    elif EL == 'nature':
+        leaves_fx(d, cx, cy, s, seed)
+    elif EL == 'dark':
+        smoke(d, cx, cy, s, seed)
+    elif EL == 'thunder':
+        bolt(d, cx, cy, s, seed)
+    elif EL == 'water':
+        drops(d, cx, cy, s, seed)
+    elif EL == 'ice':
+        crystals(d, cx, cy, s, seed)
+    elif EL == 'beast':
+        claws(d, cx, cy, s, seed)
+    else:  # 'ash'
+        motes(d, cx, cy, s, seed)
+
+def EFF(s, which='fh', seed=0):
+    """Como FF pero con el efecto elemental en la mano indicada."""
+    def fx(d, J):
+        el_fx(d, J[which][0], J[which][1], s, seed)
+    return fx
+
+def el_aura(size, seed=0, cx=28):
+    """Aura en el suelo al cargar el super, con la forma del elemento."""
+    def fx(d, J):
+        rng = random.Random(SEED + seed)
+        for x in range(cx - 16, cx + 17, 4):
+            h = size * (0.7 + rng.random() * .6)
+            y = 57 - h * .3
+            if EL == 'fire':
+                flame(d, x, 57, h * .32, (rng.uniform(-.2, .2), -1), 3.2 + size / 6, rng)
+            elif EL == 'light':
+                rays(d, x, y, h * .3, seed + x)
+            elif EL == 'earth':
+                shards(d, x, 57 - h * .25, h * .3, seed + x)
+            elif EL == 'nature':
+                leaves_fx(d, x, y, h * .35, seed + x)
+            elif EL == 'dark':
+                smoke(d, x, y, h * .35, seed + x)
+            elif EL == 'thunder':
+                bolt(d, x, 57, h * .3, seed + x)
+            elif EL == 'water':
+                drops(d, x, y, h * .35, seed + x)
+            elif EL == 'ice':
+                crystals(d, x, y, h * .35, seed + x)
+            elif EL == 'beast':
+                claws(d, x, y, h * .3, seed + x)
+            else:
+                motes(d, x, y, h * .4, seed + x)
+    return fx
+
+def el_glow(r, cy=36):
+    return lambda d, J: (dither(d, 28, cy, r, FO), dither(d, 28, cy, r * .6, FY))
+
+def el_ring(r):
+    return lambda d, J: d.ellipse([28 - r, 57 - r // 3, 28 + r, 60 + r // 4], outline=FY)
+
+def el_beam(d, J):
+    """Ráfaga hacia adelante del super, con la forma del elemento."""
+    y = J['fh'][1]; x0 = J['fh'][0]
+    if EL == 'thunder':
+        pts = [(x0, y)]
+        x, yy = x0, y
+        for k in range(6):
+            x -= 7; yy = y + random.Random(SEED + k).uniform(-3, 3)
+            pts.append((x, yy))
+        d.line([rp(p) for p in pts], fill=FY, width=2)
+        d.line([rp(p) for p in pts], fill=FW, width=1)
+    elif EL == 'water':
+        for dy, col in ((-4, FO), (0, FY), (4, FO)):
+            pts = [(x0 - k * 6, y + dy + math.sin(k * 1.2) * 2) for k in range(6)]
+            d.line([rp(p) for p in pts], fill=col, width=1)
+    elif EL == 'dark':
+        smoke(d, x0 - 12, y, 6, 11); smoke(d, x0 - 22, y, 5, 12)
+    elif EL == 'earth':
+        shards(d, x0 - 10, y, 6, 13); shards(d, x0 - 20, y, 5, 14)
+    elif EL == 'nature':
+        leaves_fx(d, x0 - 12, y, 6, 15); leaves_fx(d, x0 - 22, y, 5, 16)
+    elif EL == 'ice':
+        crystals(d, x0 - 12, y, 6, 17); crystals(d, x0 - 22, y, 5, 18)
+    elif EL == 'light':
+        rays(d, x0 - 10, y, 5, 19)
+        for dy, col in ((-3, FY), (0, FW), (3, FY)):
+            d.line([(0, y + dy), (x0 - 4, y + dy)], fill=col)
+    elif EL == 'beast':
+        claws(d, x0 - 8, y, 5, 20)
+        streaks(d, x0 - 30, x0 - 6, [y - 3, y + 3], (FO, FY))
+    elif EL == 'ash':
+        motes(d, x0 - 12, y, 7, 21); motes(d, x0 - 24, y, 6, 22)
+    else:  # fire
+        for dy, col in ((-5, FR), (-3, FO), (-1, FY), (0, FW), (1, FY), (3, FO), (5, FR)):
+            d.line([(0, y + dy), (x0 - 4, y + dy)], fill=col)
+
+def el_burst(d, x, y, r, seed=0):
+    """Explosión de impacto con la forma del elemento."""
+    if EL == 'fire':
+        burst(d, x, y, r, 10, .2)
+    elif EL == 'light':
+        rays(d, x, y, r, seed); spark(d, x, y, r)
+    elif EL == 'thunder':
+        bolt(d, x, y, r, seed); spark(d, x, y, r)
+    elif EL == 'water':
+        drops(d, x, y, r, seed)
+    elif EL == 'ice':
+        crystals(d, x, y, r, seed)
+    elif EL == 'dark':
+        smoke(d, x, y, r, seed)
+    elif EL == 'earth':
+        shards(d, x, y, r, seed)
+    elif EL == 'nature':
+        leaves_fx(d, x, y, r, seed)
+    elif EL == 'beast':
+        claws(d, x, y, r, seed)
+    else:
+        motes(d, x, y, r, seed)
+
+def el_trail(d, J):
+    """Estela detrás de la mano en el special, con la forma del elemento."""
+    y = J['fh'][1]; x0 = J['fh'][0]
+    if EL == 'thunder':
+        for dy in (-4, 0, 4):
+            pts = [(x0 - 30, y + dy)]
+            x = x0 - 30
+            for k in range(5):
+                x += 5; pts.append((x, y + dy + ((k % 2) * 2 - 1) * 2))
+            d.line([rp(p) for p in pts], fill=FY if dy == 0 else FO, width=1)
+    elif EL == 'water':
+        for dy, col in ((-4, FO), (0, FY), (4, FO)):
+            pts = [(x0 - 30 + k * 6, y + dy + math.sin(k) * 2) for k in range(6)]
+            d.line([rp(p) for p in pts], fill=col, width=1)
+    elif EL == 'dark':
+        smoke(d, x0 - 18, y, 5, 31); smoke(d, x0 - 26, y, 4, 32)
+    elif EL == 'earth':
+        shards(d, x0 - 16, y, 5, 33); shards(d, x0 - 26, y, 4, 34)
+    elif EL == 'nature':
+        leaves_fx(d, x0 - 16, y, 5, 35); leaves_fx(d, x0 - 26, y, 4, 36)
+    elif EL == 'ice':
+        crystals(d, x0 - 16, y, 5, 37); crystals(d, x0 - 26, y, 4, 38)
+    elif EL == 'light':
+        for dy, col in ((-4, FY), (0, FW), (4, FY)):
+            d.line([(x0 - 30 + abs(dy) * 3, y + dy), (x0 - 6, y + dy)], fill=col)
+        spark(d, x0 - 14, y, 3)
+    elif EL == 'beast':
+        claws(d, x0 - 12, y, 5, 39)
+        streaks(d, x0 - 30, x0 - 6, [y - 3, y + 3], (FO, FY))
+    elif EL == 'ash':
+        motes(d, x0 - 16, y, 6, 40); motes(d, x0 - 26, y, 5, 41)
+    else:  # fire
+        for i, (dy, col) in enumerate(((-4, FR), (-2, FO), (0, FY), (2, FO), (4, FR))):
+            d.line([(x0 - 30 + abs(dy) * 3, y + dy), (x0 - 6, y + dy)], fill=col)
+
+def el_ambient(i, k=4, ax=18, aw=26, base=52, span=28):
+    """Partículas ambientales del idle/super, con la forma del elemento."""
+    def fx(d, J):
+        for j in range(k):
+            x = ax + (j * 11 + i * 3) % aw
+            y = base - ((i * 5 + j * 9) % span)
+            if EL == 'fire':
+                d.point((x, y), fill=[ORG, GOLD, FR, ORG][j % 4])
+            elif EL == 'light':
+                d.point((x, y), fill=FW if j % 2 else FY)
+                if j % 2 == 0: d.point((x + 1, y), fill=FY)
+            elif EL == 'earth':
+                d.point((x, y), fill=FO if j % 2 else FR)
+                if j % 3 == 0: d.point((x + 1, y), fill=FY)
+            elif EL == 'nature':
+                d.polygon([(x, y - 1), (x + 1, y), (x, y + 1), (x - 1, y)],
+                          fill=FO if j % 2 else FR)
+            elif EL == 'dark':
+                d.point((x, y), fill=FO if j % 2 else FR)
+                d.point((x, y + 1), fill=FR)
+            elif EL == 'thunder':
+                d.point((x, y), fill=FY)
+                if j % 2 == 0: d.line([(x, y), (x + 1, y + 1)], fill=FW)
+            elif EL == 'water':
+                disc(d, (x, y), 1, FO if j % 2 else FY)
+            elif EL == 'ice':
+                d.polygon([(x, y - 2), (x + 1, y), (x, y + 2), (x - 1, y)],
+                          fill=FW if j % 2 else FY)
+            elif EL == 'beast':
+                d.point((x, y), fill=FO if j % 2 else FY)
+            else:  # ash
+                d.point((x, y), fill=ASH if j % 2 else ASH_D)
+    return fx
+
+def el_ground(seed=0, x=18, y=60):
+    """Partículas del elemento cerca del suelo (polvo del special)."""
+    def fx(d, J):
+        el_fx(d, x, y, 3, seed)
     return fx
 
 # ---------------- RENDER (rig de kael_gen.py, parametrizado) ----------------
@@ -443,9 +738,18 @@ def jab_fx(d, J):
 
 anims = {}
 
-anims['idle'] = [dict(hh=[19, 18.5, 17.5, 18.5][i], lean=8, f=(7, 0), b=(-8, 0),
-                      fa=(11, -4 + [0, .5, 1, .5][i], 1), ba=(6, -1 + [0, .5, 1, .5][i], 1),
-                      fxb=embers(i)) for i in range(4)]
+# Respiración de 6 frames: ciclo en coseno (pecho alto en el frame 0,
+# bajo en el 3, alto otra vez en el 6), así el frame 6 empalma con el 1
+# sin salto brusco. Respiran el pecho, los brazos, la cabeza y el pelo.
+_idle_hh = [19.3, 19.0, 18.4, 18.1, 18.4, 19.0]
+_idle_lean = [7, 7.5, 8.5, 9, 8.5, 7.5]
+_idle_arm = [.4, .2, -.2, -.4, -.2, .2]
+_idle_head = [-.4, -.2, .2, .4, .2, -.2]
+_idle_tw = [1.3, .65, -.65, -1.3, -.65, .65]
+anims['idle'] = [dict(hh=_idle_hh[i], lean=_idle_lean[i], f=(7, 0), b=(-8, 0),
+                      head=(0, _idle_head[i]), tw=_idle_tw[i],
+                      fa=(11, -4 + _idle_arm[i], 1), ba=(6, -1 + _idle_arm[i], 1),
+                      fxb=el_ambient(i)) for i in range(6)]
 
 def walkpose(i):
     def foot(u):
@@ -462,8 +766,13 @@ def walkpose(i):
 anims['walk'] = [walkpose(i) for i in range(6)]
 
 anims['light_attack'] = [
-    dict(hx=-1, hh=18, lean=2, f=(6, 0), b=(-9, 0), fa=(4, -1, 1), ba=(6, -1, 1)),
+    # 0 anticipación: el cuerpo se echa atrás y el brazo se recoge
+    dict(hx=-2, hh=18, lean=-2, f=(6, 0), b=(-9, 0), fa=(3, -1, 1), ba=(6, -1, 1)),
+    # 1 salida: empieza el avance
+    dict(hx=0, hh=18, lean=6, f=(8, 0), b=(-9, 0), fa=(8, -3, 1), ba=(6, -1, 1)),
+    # 2 golpe: puño extendido
     dict(hx=3, hh=17, lean=16, f=(12, 0), b=(-8, 0), fa=(15.5, -3, 1), ba=(6, -1, 1), face='s', fxf=jab_fx),
+    # 3 recogida
     dict(hx=1, hh=18, lean=10, f=(9, 0), b=(-8, 0), fa=(11, -4, 1), ba=(6, -1, 1)),
 ]
 
@@ -485,15 +794,15 @@ def trail(d, J):
     for i, (dy, col) in enumerate(((-4, FR), (-2, FO), (0, FY), (2, FO), (4, FR))):
         d.line([(J['fh'][0] - 30 + abs(dy) * 3, y + dy), (J['fh'][0] - 6, y + dy)], fill=col)
 anims['special'] = [
-    dict(hx=-4, hh=12, lean=24, f=(11, 0), b=(-9, 0), fa=(5, 8, 1), ba=(8, -2, 1), face='s', fxf=FF(3, 'fh', (-1, -.6), seed=2)),
+    dict(hx=-4, hh=12, lean=24, f=(11, 0), b=(-9, 0), fa=(5, 8, 1), ba=(8, -2, 1), face='s', fxf=EFF(3, 'fh', seed=2)),
     dict(hx=0, hh=15, lean=30, f=(14, 0), b=(-8, 0), fa=(13, 5, 1), ba=(6, -1, 1), face='s',
-         fxf=combo(FF(4.5, 'fh', (-1, -.3), seed=3), lambda d, J: dust(d, 18, 60, 6, 3))),
+         fxf=combo(EFF(4.5, 'fh', seed=3), el_ground(3))),
     dict(hx=3, hh=17, lean=32, f=(13, 0), b=(-12, 5), fa=(15.5, 0, 1), ba=(0, -3, 1), face='s',
-         fxb=trail, fxf=FF(5, 'fh', (-1, -.15), 3.4, seed=4)),
+         fxb=el_trail, fxf=EFF(5, 'fh', seed=4)),
     dict(hx=3, hh=17, lean=32, f=(13, 0), b=(-12, 5), fa=(15.5, 0, 1), ba=(0, -3, 1), face='s',
-         fxb=trail, fxf=AT(lambda d, x, y: burst(d, x - 1, y, 7, 9, .2))),
+         fxb=el_trail, fxf=AT(lambda d, x, y: el_burst(d, x - 1, y, 7, 5))),
     dict(hx=2, hh=17, lean=18, f=(10, 0), b=(-8, 0), fa=(11, -1, 1), ba=(6, -1, 1),
-         fxf=combo(embers(1, 5, 36, 24, 44, 20), AT(lambda d, x, y: spark(d, x + 3, y, 3)))),
+         fxf=combo(el_ambient(1, 5, 36, 24, 44, 20), AT(lambda d, x, y: spark(d, x + 3, y, 3)))),
 ]
 
 def ring(r):
@@ -505,17 +814,17 @@ def beam(d, J):
     for dy, col in ((-5, FR), (-3, FO), (-1, FY), (0, FW), (1, FY), (3, FO), (5, FR)):
         d.line([(0, y + dy), (J['fh'][0] - 4, y + dy)], fill=col)
 anims['super'] = [
-    dict(hx=-2, hh=12, lean=20, f=(11, 0), b=(-9, 0), fa=(5, 9, 1), ba=(1, 9, 1), face='s', fxb=aura(8, 1)),
+    dict(hx=-2, hh=12, lean=20, f=(11, 0), b=(-9, 0), fa=(5, 9, 1), ba=(1, 9, 1), face='s', fxb=el_aura(8, 1)),
     dict(hx=0, hh=19, lean=0, f=(8, 0), b=(-8, 0), fa=(4, 10, 1), ba=(-2, 10, 1), head=(0, -1), face='s',
-         fxb=combo(glow(14), aura(12, 2), ring(14))),
+         fxb=combo(el_glow(14), el_aura(12, 2), el_ring(14))),
     dict(hh=20, lean=-4, f=(8, 0), b=(-8, 0), fa=(6, -14.5, -1), ba=(-3, -14.5, -1), head=(0, -1), face='s',
-         fxb=combo(glow(22, 32), aura(20, 3), ring(20)), fxf=embers(3, 6, 8, 40, 50, 36)),
+         fxb=combo(el_glow(22, 32), el_aura(20, 3), el_ring(20)), fxf=el_ambient(3, 6, 8, 40, 50, 36)),
     dict(hx=3, hh=16, lean=30, f=(13, 0), b=(-11, 0), fa=(15.5, -2, 1), ba=(3, 2, 1), face='s',
-         fxb=beam, fxf=FF(6, 'fh', (-1, -.1), 3.2, seed=5)),
+         fxb=el_beam, fxf=EFF(6, 'fh', seed=5)),
     dict(hx=3, hh=16, lean=30, f=(13, 0), b=(-11, 0), fa=(15.5, -2, 1), ba=(3, 2, 1), face='s',
-         fxb=beam, fxf=AT(lambda d, x, y: (burst(d, x - 2, y, 12, 10, .2), spark(d, x - 2, y, 14)))),
+         fxb=el_beam, fxf=AT(lambda d, x, y: (el_burst(d, x - 2, y, 12, 6), spark(d, x - 2, y, 14)))),
     dict(hx=1, hh=18, lean=10, f=(9, 0), b=(-8, 0), fa=(8, 6, 1), ba=(4, 7, 1),
-         fxb=aura(6, 4), fxf=embers(4, 6, 12, 36, 48, 30)),
+         fxb=el_aura(6, 4), fxf=el_ambient(4, 6, 12, 36, 48, 30)),
 ]
 
 anims['hit'] = [
@@ -575,107 +884,107 @@ def kick_anims():
     ]
 
 ORDER = ['idle', 'walk', 'light_attack', 'heavy_attack', 'special', 'hit', 'block', 'super', 'ko', 'victory', 'kick']
-COUNTS = [4, 6, 3, 4, 5, 2, 2, 6, 3, 3, 4]
+COUNTS = [6, 6, 4, 4, 5, 2, 2, 6, 3, 3, 4]
 
 # ---------------- PLANTILLA (17 luchadores nuevos) ----------------
 BONE = (225, 215, 190)
 DARKHORN = (70, 55, 70)
 
-def S(name, body, skin, hair, outfit, pants, boots, glove, eye, fx, feats=None):
+def S(name, body, skin, hair, outfit, pants, boots, glove, eye, fx, feats=None, element='fire'):
     return dict(name=name, body=body, skin=skin, hair=hair, outfit=outfit,
                 pants=pants, boots=boots, glove=glove, eye=eye, fx=fx,
-                org=fx[1], gold=fx[2], feats=feats or {})
+                org=fx[1], gold=fx[2], feats=feats or {}, element=element)
 
 SPECS = [
     # Yuna: elfa del bosque (orejas puntiagudas, verde, hojas)
     S('Yuna', 'slim', (236, 190, 150), (74, 160, 74), (46, 130, 70), (40, 70, 45),
       (110, 80, 50), (60, 90, 50), (90, 220, 120),
-      ((34, 139, 60), (90, 200, 90), (180, 240, 150), (240, 255, 220)),
-      {'hair': 'long', 'ears': 'elf', 'leaves': (90, 200, 90)}),
+      ((34, 139, 60), (77, 204, 77), (160, 235, 150), (235, 255, 230)),
+      {'hair': 'long', 'ears': 'elf', 'leaves': (90, 200, 90)}, element='nature'),
     # Dante: vampiro (palido, capa oscura, rojo sangre)
     S('Dante', 'base', (232, 214, 200), (20, 18, 26), (40, 30, 60), (30, 26, 36),
       (24, 20, 30), (30, 26, 40), (220, 40, 40),
-      ((139, 0, 20), (200, 30, 40), (255, 120, 120), (255, 220, 220)),
-      {'hair': 'messy', 'cape': ((28, 20, 40), (160, 30, 40))}),
+      ((90, 10, 40), (153, 26, 64), (215, 90, 120), (250, 215, 230)),
+      {'hair': 'messy', 'cape': ((28, 20, 40), (160, 30, 40))}, element='dark'),
     # Sombra: demonio sombra (cuernos, morado oscuro)
     S('Sombra', 'base', (140, 110, 180), (50, 30, 80), (70, 40, 110), (45, 30, 70),
       (40, 28, 60), (55, 40, 85), (180, 120, 255),
-      ((90, 40, 140), (150, 70, 200), (200, 140, 255), (240, 220, 255)),
-      {'hair': 'spiky', 'horns': (DARKHORN, 5)}),
+      ((80, 30, 130), (140, 51, 230), (190, 130, 255), (240, 225, 255)),
+      {'hair': 'spiky', 'horns': (DARKHORN, 5)}, element='dark'),
     # Luna: elfa lunar (orejas puntiagudas, plateado/lavanda)
     S('Luna', 'slim', (240, 225, 235), (220, 220, 235), (150, 130, 200), (90, 80, 130),
       (120, 110, 150), (110, 100, 150), (170, 160, 230),
       ((150, 140, 200), (190, 180, 240), (220, 220, 255), (255, 255, 255)),
-      {'hair': 'long', 'ears': 'elf'}),
+      {'hair': 'long', 'ears': 'elf'}, element='light'),
     # Brax: minotauro semihumano (cuernos de toro, corpulento, barba)
     S('Brax', 'bulky', (150, 105, 70), (90, 60, 35), (110, 75, 45), (90, 65, 45),
       (70, 50, 35), (95, 65, 40), (255, 172, 20),
-      ((120, 80, 40), (180, 120, 60), (230, 180, 100), (255, 240, 200)),
-      {'hair': 'bald', 'horns': (BONE, 7), 'beard': True}),
+      ((110, 75, 40), (179, 140, 89), (225, 185, 120), (250, 240, 205)),
+      {'hair': 'bald', 'horns': (BONE, 7), 'beard': True}, element='earth'),
     # Nia: kitsune trueno (orejas de zorro + cola, amarillo electrico)
     S('Nia', 'slim', (240, 190, 140), (240, 190, 60), (230, 170, 40), (120, 90, 40),
       (140, 100, 50), (200, 150, 50), (255, 220, 60),
       ((250, 200, 0), (255, 230, 60), (255, 250, 150), (255, 255, 230)),
       {'hair': 'long', 'ears': 'fox',
-       'tail': ((220, 170, 50), (255, 240, 200), 5)}),
+       'tail': ((220, 170, 50), (255, 240, 200), 5)}, element='thunder'),
     # Kuro: demonio espada (cuernos, negro/azul oscuro)
     S('Kuro', 'base', (110, 120, 160), (30, 35, 60), (35, 40, 70), (30, 32, 55),
       (25, 28, 45), (45, 50, 75), (120, 180, 255),
-      ((30, 40, 90), (60, 80, 160), (120, 150, 255), (220, 230, 255)),
-      {'hair': 'spiky', 'horns': (DARKHORN, 5)}),
+      ((25, 25, 80), (51, 51, 153), (110, 130, 240), (215, 225, 255)),
+      {'hair': 'spiky', 'horns': (DARKHORN, 5)}, element='dark'),
     # Aria: sirena (aletas, azul/rosa)
     S('Aria', 'slim', (235, 200, 185), (60, 180, 200), (50, 140, 170), (40, 90, 120),
       (60, 110, 130), (70, 130, 150), (80, 200, 220),
-      ((40, 140, 180), (80, 200, 220), (150, 230, 255), (255, 220, 240)),
-      {'hair': 'long', 'fins': (240, 140, 180)}),
+      ((20, 90, 180), (51, 153, 255), (130, 200, 255), (230, 245, 255)),
+      {'hair': 'long', 'fins': (240, 140, 180)}, element='water'),
     # Volkan: demonio magma (cuernos, grietas de lava, naranja/rojo)
     S('Volkan', 'bulky', (200, 80, 50), (30, 20, 20), (90, 30, 20), (70, 30, 25),
       (60, 35, 25), (80, 40, 30), (255, 140, 30),
       ((200, 40, 10), (255, 90, 20), (255, 170, 40), (255, 230, 150)),
-      {'hair': 'spiky', 'horns': ((180, 60, 40), 6), 'cracks': True}),
+      {'hair': 'spiky', 'horns': ((180, 60, 40), 6), 'cracks': True}, element='fire'),
     # Ivy: semihumana planta (hojas en pelo/hombros, verde)
     S('Ivy', 'slim', (190, 225, 170), (80, 170, 70), (50, 140, 70), (45, 90, 55),
       (90, 70, 45), (60, 110, 60), (120, 220, 120),
-      ((30, 120, 50), (80, 180, 80), (150, 230, 120), (230, 255, 220)),
-      {'hair': 'long', 'leaves': (60, 180, 80)}),
+      ((30, 130, 50), (102, 230, 102), (170, 245, 150), (235, 255, 230)),
+      {'hair': 'long', 'leaves': (60, 180, 80)}, element='nature'),
     # Rex: hombre bestia (orejas animales + cola, pelaje pardo)
     S('Rex', 'bulky', (160, 115, 75), (90, 60, 35), (120, 85, 50), (95, 70, 45),
       (75, 55, 35), (100, 70, 40), (255, 172, 20),
-      ((110, 70, 30), (170, 110, 50), (220, 170, 90), (250, 230, 190)),
+      ((140, 85, 25), (230, 153, 51), (250, 200, 110), (255, 240, 200)),
       {'hair': 'messy', 'ears': 'beast',
-       'tail': ((140, 100, 60), (90, 60, 35), 4)}),
+       'tail': ((140, 100, 60), (90, 60, 35), 4)}, element='beast'),
     # Saya: kitsune hielo (orejas de zorro + cola, azul hielo)
     S('Saya', 'slim', (238, 228, 235), (210, 225, 245), (90, 160, 220), (70, 110, 160),
       (90, 120, 150), (100, 140, 180), (120, 220, 255),
-      ((80, 160, 220), (140, 200, 255), (190, 230, 255), (255, 255, 255)),
+      ((60, 150, 210), (128, 230, 255), (190, 240, 255), (255, 255, 255)),
       {'hair': 'long', 'ears': 'fox',
-       'tail': ((220, 230, 245), (255, 255, 255), 5)}),
+       'tail': ((220, 230, 245), (255, 255, 255), 5)}, element='ice'),
     # Orion: celestial (dorado, halo)
     S('Orion', 'base', (245, 215, 170), (240, 200, 90), (240, 225, 180), (200, 175, 120),
       (170, 140, 90), (220, 190, 120), (255, 200, 60),
       ((200, 160, 20), (240, 200, 60), (255, 230, 130), (255, 250, 220)),
-      {'hair': 'messy', 'halo': True}),
+      {'hair': 'messy', 'halo': True}, element='light'),
     # Vera: golem de acero (gris, formas angulares, placas)
     S('Vera', 'bulky', (150, 155, 165), (120, 125, 135), (120, 130, 150), (100, 105, 120),
       (90, 95, 110), (140, 150, 170), (120, 220, 255),
-      ((120, 130, 150), (170, 180, 200), (210, 220, 235), (245, 248, 255)),
-      {'hair': 'bald', 'plates': (170, 180, 200)}),
+      ((110, 120, 145), (179, 191, 217), (215, 225, 240), (245, 248, 255)),
+      {'hair': 'bald', 'plates': (170, 180, 200)}, element='earth'),
     # Ash: demonio ceniza (cuernitos, gris ceniza)
     S('Ash', 'base', (170, 160, 155), (120, 115, 110), (110, 105, 105), (90, 85, 85),
       (80, 75, 75), (100, 95, 95), (255, 140, 60),
       ((100, 95, 95), (150, 140, 140), (200, 190, 190), (240, 235, 235)),
-      {'hair': 'spiky', 'horns': ((150, 145, 140), 3)}),
+      {'hair': 'spiky', 'horns': ((150, 145, 140), 3)}, element='ash'),
     # Ember: diablilla de fuego (cuernitos + cola con punta, naranja)
     S('Ember', 'slim', (240, 180, 130), (230, 90, 40), (220, 90, 30), (140, 60, 35),
       (120, 55, 30), (200, 80, 40), (255, 150, 40),
-      ((220, 60, 10), (255, 120, 30), (255, 190, 60), (255, 240, 180)),
+      ((200, 60, 10), (255, 140, 38), (255, 195, 90), (255, 242, 200)),
       {'hair': 'spiky', 'horns': ((200, 60, 30), 3),
-       'tail': ((220, 90, 30), (255, 60, 30), 3, 'spade')}),
+       'tail': ((220, 90, 30), (255, 60, 30), 3, 'spade')}, element='fire'),
     # Titan: golem de roca (pardo piedra, muy corpulento, placas)
     S('Titan', 'bulky', (140, 125, 105), (110, 95, 80), (120, 100, 80), (100, 85, 65),
       (85, 70, 55), (115, 95, 75), (255, 172, 20),
-      ((100, 85, 70), (150, 130, 105), (200, 180, 150), (240, 230, 210)),
-      {'hair': 'bald', 'plates': (150, 130, 105), 'cracks': True}),
+      ((90, 80, 65), (140, 128, 115), (195, 180, 155), (240, 230, 210)),
+      {'hair': 'bald', 'plates': (150, 130, 105), 'cracks': True}, element='earth'),
 ]
 
 # ---------------- MAIN ----------------

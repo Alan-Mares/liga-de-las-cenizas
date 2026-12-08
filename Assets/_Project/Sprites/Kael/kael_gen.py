@@ -17,7 +17,7 @@ GLV = C(34, 30, 40); GLV_S = C(20, 18, 26); GLV_H = C(84, 76, 96)
 ORG = C(255, 140, 32); GOLD = C(246, 196, 64); AMBER = C(255, 172, 20)
 PANT = C(58, 50, 68); PANT_S = C(34, 28, 44); PANT_H = C(88, 78, 102)
 BOOT = C(72, 60, 52); BOOT_S = C(40, 32, 30); BOOT_H = C(108, 90, 74)
-FR = C(214, 46, 38); FO = C(255, 124, 30); FY = C(255, 205, 80); FW = C(255, 245, 205)
+FR = C(200, 45, 10); FO = C(255, 115, 26); FY = C(255, 195, 90); FW = C(255, 246, 215)  # Fuego (1, 0.45, 0.1)
 ASH = C(150, 140, 140); ASH_D = C(96, 88, 92)
 
 def tint(c, t): return (int(c[0] * t), int(c[1] * t), int(c[2] * t), 255)
@@ -265,9 +265,13 @@ def jab_fx(d, J):
 
 anims = {}
 
-anims['idle'] = [dict(hh=[19, 18.5, 17.5, 18.5][i], lean=8, f=(7, 0), b=(-8, 0),
-                      fa=(11, -4 + [0, .5, 1, .5][i], 1), ba=(6, -1 + [0, .5, 1, .5][i], 1),
-                      fxb=embers(i)) for i in range(4)]
+# Respiración de 6 frames: ciclo en coseno (pecho alto en el frame 0,
+# bajo en el 3, alto otra vez en el 6), así el frame 6 empalma con el 1
+# sin salto brusco. Respiran el pecho, los brazos y la cabeza.
+anims['idle'] = [dict(hh=[19.6, 19.3, 18.7, 18.4, 18.7, 19.3][i], lean=[7, 7.5, 8.5, 9, 8.5, 7.5][i],
+                      head=(0, [-.4, -.2, .2, .4, .2, -.2][i]), f=(7, 0), b=(-8, 0),
+                      fa=(11, -4 + [.4, .2, -.2, -.4, -.2, .2][i], 1), ba=(6, -1 + [.4, .2, -.2, -.4, -.2, .2][i], 1),
+                      fxb=embers(i)) for i in range(6)]
 
 def walkpose(i):
     def foot(u):
@@ -284,8 +288,13 @@ def walkpose(i):
 anims['walk'] = [walkpose(i) for i in range(6)]
 
 anims['light_attack'] = [
-    dict(hx=-1, hh=18, lean=2, f=(6, 0), b=(-9, 0), fa=(4, -1, 1), ba=(6, -1, 1)),
+    # 0 anticipación: el cuerpo se echa atrás y el brazo se recoge
+    dict(hx=-2, hh=18, lean=-2, f=(6, 0), b=(-9, 0), fa=(3, -1, 1), ba=(6, -1, 1)),
+    # 1 salida: empieza el avance
+    dict(hx=0, hh=18, lean=6, f=(8, 0), b=(-9, 0), fa=(8, -3, 1), ba=(6, -1, 1)),
+    # 2 golpe: puño extendido
     dict(hx=3, hh=17, lean=16, f=(12, 0), b=(-8, 0), fa=(15.5, -3, 1), ba=(6, -1, 1), face='s', fxf=jab_fx),
+    # 3 recogida
     dict(hx=1, hh=18, lean=10, f=(9, 0), b=(-8, 0), fa=(11, -4, 1), ba=(6, -1, 1)),
 ]
 
@@ -391,7 +400,7 @@ anims['kick'] = [
 ]
 
 ORDER = ['idle', 'walk', 'light_attack', 'heavy_attack', 'special', 'hit', 'block', 'super', 'ko', 'victory', 'kick']
-COUNTS = [4, 6, 3, 4, 5, 2, 2, 6, 3, 3, 4]
+COUNTS = [6, 6, 4, 4, 5, 2, 2, 6, 3, 3, 4]
 files = []
 for name, cnt in zip(ORDER, COUNTS):
     assert len(anims[name]) == cnt, name

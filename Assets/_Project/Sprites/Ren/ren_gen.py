@@ -17,7 +17,7 @@ GLV = C(34, 30, 40); GLV_S = C(20, 18, 26); GLV_H = C(84, 76, 96)
 ORG = C(255, 140, 32); GOLD = C(246, 196, 64); AMBER = C(255, 172, 20)
 PANT = C(58, 50, 68); PANT_S = C(34, 28, 44); PANT_H = C(88, 78, 102)
 BOOT = C(72, 60, 52); BOOT_S = C(40, 32, 30); BOOT_H = C(108, 90, 74)
-FR = C(214, 46, 38); FO = C(255, 124, 30); FY = C(255, 205, 80); FW = C(255, 245, 205)
+FR = C(110, 80, 45); FO = C(166, 128, 77); FY = C(220, 185, 120); FW = C(245, 235, 205)  # Tierra (0.65, 0.5, 0.3)
 ASH = C(150, 140, 140); ASH_D = C(96, 88, 92)
 # --- paleta REN ---
 SKIN = C(214, 156, 112); SKIN_S = C(160, 104, 78); SKIN_H = C(238, 184, 138)
@@ -288,23 +288,60 @@ def render(P):
 PX = PIVOT_X
 SWOOSH = (ASH, C(214, 208, 208), FW)
 def hand_fx(which, fn): return lambda d, J: fn(d, J[which][0], J[which][1])
+def shards(d, cx, cy, s, seed=0):
+    """Tierra: fragmentos angulares de roca levantándose."""
+    rng = random.Random(SEED + seed)
+    cols = (FR, FO, FY)
+    for i in range(6):
+        a = rng.uniform(0, 2 * math.pi); r = s * rng.uniform(.6, 1.3)
+        x, y = cx + r * math.cos(a), cy + r * math.sin(a) * .7
+        w = rng.uniform(2, 4.5)
+        d.polygon([rp((x, y - w)), rp((x + w, y + w * .6)), rp((x - w, y + w * .6))],
+                  fill=cols[i % 3])
+
+def el_burst(d, x, y, r, seed=0):
+    """Explosión de rocas con chispa en el centro."""
+    shards(d, x, y, r, seed)
+    spark(d, x, y, r * .8)
+
+def el_ambient(i, k=4, ax=18, aw=26, base=52, span=28):
+    """Polvo de tierra flotando (ambiente del idle/super)."""
+    def fx(d, J):
+        for j in range(k):
+            x = ax + (j * 11 + i * 3) % aw
+            y = base - ((i * 5 + j * 9) % span)
+            d.point((x, y), fill=FO if j % 2 else FR)
+            if j % 3 == 0: d.point((x + 1, y), fill=FY)
+    return fx
+
 def glowR(r, cy=36):
-    return lambda d, J: (dither(d, PX, cy, r, C(255, 132, 32)), dither(d, PX, cy, r * .6, C(255, 205, 80)))
+    return lambda d, J: (dither(d, PX, cy, r, FO), dither(d, PX, cy, r * .6, FY))
 def ringR(r, y=58):
     return lambda d, J: d.ellipse([PX - r, y - r // 3, PX + r, y + r // 4 + 2], outline=FY)
-def auraR(size, seed=0): return aura(size, seed, PX)
+def auraR(size, seed=0):
+    """Aura de tierra: fragmentos de roca subiendo desde el suelo."""
+    def fx(d, J):
+        rng = random.Random(SEED + seed)
+        for x in range(PX - 16, PX + 17, 4):
+            h = size * (0.7 + rng.random() * .6)
+            shards(d, x, 57 - h * .25, h * .3, seed + x)
+    return fx
 def trailfire(d, J):
+    """Estela de rocas detrás del puño en el super."""
     for k in range(4):
-        flame(d, J['S'][0] - 6 - k * 5, J['S'][1] + 3 + (k % 2) * 6, 4 - k * .7, (-1, 0), 3, random.Random(SEED + k))
+        shards(d, J['S'][0] - 6 - k * 5, J['S'][1] + 3 + (k % 2) * 6, 4 - k * .7, k)
 def shock(d, J):
     for r, col in ((16, FO), (11, FY)):
         d.ellipse([46 - r, 57 - r // 4, 46 + r, 61], outline=col)
     dust(d, 40, 60, 7, 2)
 
 anims = {}
-anims['idle'] = [dict(hh=[20, 19.5, 18.5, 19.5][i], lean=5, f=(8, 0), b=(-9, 0),
-                      fa=(12, -6 + [0, .4, .8, .4][i], 1), ba=(9, -2, 1),
-                      fxb=embers(i, 3, 12, 30, 52, 28)) for i in range(4)]
+# Respiración de 6 frames: ciclo en coseno (pecho alto en el frame 0,
+# bajo en el 3, alto otra vez en el 6), así el frame 6 empalma con el 1
+# sin salto brusco. Respiran el pecho, los brazos y la cabeza.
+anims['idle'] = [dict(hh=[20.6, 20.3, 19.7, 19.4, 19.7, 20.3][i], lean=[4, 4.5, 5.5, 6, 5.5, 4.5][i], f=(8, 0), b=(-9, 0),
+                      fa=(12, -6 + [.4, .2, -.2, -.4, -.2, .2][i], 1), ba=(9, -2, 1),
+                      fxb=el_ambient(i, 3, 12, 30, 52, 28)) for i in range(6)]
 
 def walkpose(i):
     def foot(u):
@@ -318,10 +355,15 @@ def walkpose(i):
 anims['walk'] = [walkpose(i) for i in range(6)]
 
 anims['light_attack'] = [
-    dict(hx=-2, hh=19, lean=0, f=(7, 0), b=(-10, 0), fa=(5, -3, 1), ba=(8, -4, 1)),
+    # 0 anticipación: el cuerpo se echa atrás y el brazo se recoge
+    dict(hx=-3, hh=19, lean=-4, f=(7, 0), b=(-10, 0), fa=(3, -3, 1), ba=(8, -4, 1)),
+    # 1 salida: empieza el avance
+    dict(hx=0, hh=19, lean=6, f=(9, 0), b=(-10, 0), fa=(9, -4, 1), ba=(8, -4, 1)),
+    # 2 golpe: puño extendido
     dict(hx=3, hh=18, lean=14, f=(12, 0), b=(-9, 0), fa=(17, -5, 1), ba=(7, -3, 1), face='s',
          fxf=lambda d, J: (spark(d, int(J['fh'][0] + 5), int(J['fh'][1]), 4),
                            streaks(d, int(J['fh'][0] - 16), int(J['fh'][0] - 3), [int(J['fh'][1]) - 3, int(J['fh'][1]) + 3], (ASH, FW)))),
+    # 3 recogida
     dict(hx=1, hh=19.5, lean=7, f=(9, 0), b=(-9, 0), fa=(11, -5, 1), ba=(8, -2, 1)),
 ]
 
@@ -342,14 +384,14 @@ anims['special'] = [   # contraataque
          fxf=hand_fx('fh', lambda d, x, y: d.point((int(x + 2), int(y - 3)), fill=FW))),
     dict(hx=-4, hh=15, lean=-4, f=(8, 0), b=(-10, 0), fa=(8, -7, 1), ba=(10, -5, 1), face='s',
          fxb=glowR(16, 38),
-         fxf=lambda d, J: (burst(d, int(J['S'][0] + 15), int(J['S'][1] - 5), 7, 8), spark(d, int(J['S'][0] + 15), int(J['S'][1] - 5), 10))),
+         fxf=lambda d, J: (el_burst(d, int(J['S'][0] + 15), int(J['S'][1] - 5), 7, 2), spark(d, int(J['S'][0] + 15), int(J['S'][1] - 5), 10))),
     dict(hx=3, hh=17, lean=22, f=(13, 0), b=(-10, 0), fa=(17, -1, 1), ba=(7, 3, 1), face='s',
-         fxf=combo(FF(5, 'fh', (-1, -.2), 3, seed=3),
+         fxf=combo(hand_fx('fh', lambda d, x, y: shards(d, x, y, 5, 3)),
                    lambda d, J: streaks(d, int(J['fh'][0] - 26), int(J['fh'][0] - 8), [int(J['fh'][1]) - 4, int(J['fh'][1]) + 4], (FO, FY)))),
     dict(hx=3, hh=17, lean=22, f=(13, 0), b=(-10, 0), fa=(17, -1, 1), ba=(7, 3, 1), face='s',
-         fxf=hand_fx('fh', lambda d, x, y: (burst(d, x + 1, y, 9, 9, .2), spark(d, int(x + 1), int(y), 11)))),
+         fxf=hand_fx('fh', lambda d, x, y: (el_burst(d, x + 1, y, 9, 4), spark(d, int(x + 1), int(y), 11)))),
     dict(hx=1, hh=18, lean=8, f=(9, 0), b=(-9, 0), fa=(12, -5, 1), ba=(9, -2, 1),
-         fxf=combo(embers(1, 4, 32, 22, 46, 18), hand_fx('fh', lambda d, x, y: spark(d, int(x + 3), int(y), 3)))),
+         fxf=combo(el_ambient(1, 4, 32, 22, 46, 18), hand_fx('fh', lambda d, x, y: spark(d, int(x + 3), int(y), 3)))),
 ]
 
 anims['hit'] = [
@@ -371,14 +413,14 @@ anims['super'] = [
     dict(hx=2, hh=10, lean=40, f=(13, 0), b=(-12, 0), fa=(6, 16.5, 1), ba=(2, 16.5, 1), face='s',
          fxb=combo(auraR(10, 2), ringR(16)), fxf=lambda d, J: dust(d, 34, 60, 8, 8)),
     dict(hh=20, lean=-2, f=(9, 0), b=(-9, 0), fa=(8, -12, 1), ba=(-6, -12, -1), head=(0, -1), face='s',
-         fxb=combo(glowR(22, 32), auraR(20, 3), ringR(20)), fxf=embers(3, 6, 6, 40, 50, 36)),
+         fxb=combo(glowR(22, 32), auraR(20, 3), ringR(20)), fxf=el_ambient(3, 6, 6, 40, 50, 36)),
     dict(hx=3, hh=16, lean=36, f=(13, 0), b=(-11, 0), fa=(14, 5, 1), ba=(11, 6, 1), face='s',
          fxb=combo(glowR(14, 40), trailfire)),
     dict(hx=3, hh=16, lean=36, f=(13, 0), b=(-11, 0), fa=(14, 5, 1), ba=(11, 6, 1), face='s',
          fxb=combo(glowR(16, 40), trailfire),
-         fxf=hand_fx('fh', lambda d, x, y: (burst(d, x + 1, y - 2, 9, 10, .2), spark(d, int(x + 1), int(y - 2), 11)))),
+         fxf=hand_fx('fh', lambda d, x, y: (el_burst(d, x + 1, y - 2, 9, 5), spark(d, int(x + 1), int(y - 2), 11)))),
     dict(hx=2, hh=17, lean=12, f=(10, 0), b=(-9, 0), fa=(9, 3, 1), ba=(6, 4, 1),
-         fxb=auraR(6, 4), fxf=embers(4, 6, 10, 38, 48, 30)),
+         fxb=auraR(6, 4), fxf=el_ambient(4, 6, 10, 38, 48, 30)),
 ]
 
 anims['ko'] = [
@@ -416,7 +458,7 @@ anims['kick'] = [
 ]
 
 ORDER = ['idle', 'walk', 'light_attack', 'heavy_attack', 'special', 'hit', 'block', 'super', 'ko', 'victory', 'kick']
-COUNTS = [4, 6, 3, 4, 5, 2, 2, 6, 3, 3, 4]
+COUNTS = [6, 6, 4, 4, 5, 2, 2, 6, 3, 3, 4]
 files = []
 for name, cnt in zip(ORDER, COUNTS):
     assert len(anims[name]) == cnt, name
