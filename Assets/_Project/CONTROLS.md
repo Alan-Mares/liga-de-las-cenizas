@@ -22,9 +22,9 @@ No hay que instalar nada. Conecta el mando antes de pulsar Play.
 - Si solo hay un mando, el Jugador 2 usa teclado.
 - Si no hay mando, los dos usan teclado como antes.
 
-### Teclado (sigue igual)
-Jugador 1: flechas para moverse, Espacio saltar, Ctrl ataque ligero, Alt Súper.
-Jugador 2: necesita los ejes `Horizontal_P2`, `Jump_P2`, `Fire1_P2`, `Fire2_P2`
+### Teclado
+Jugador 1: WASD, A/D para moverse, W saltar (o Espacio), J ataque ligero, K Súper de Equipo, L Asistencia.
+Jugador 2: flechas para moverse, flecha arriba saltar, y los ejes `Horizontal_P2`, `Jump_P2`, `Fire1_P2`, `Fire2_P2`
 en `Project Settings > Input Manager`, como dice el SETUP.md.
 
 ## Cómo está hecho

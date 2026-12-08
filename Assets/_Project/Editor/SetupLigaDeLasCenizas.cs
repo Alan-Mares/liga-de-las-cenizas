@@ -706,7 +706,7 @@ public static class SetupLigaDeLasCenizas
             new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
             new Vector2(0f, -90f), new Vector2(240f, 32f));
         CreateText(canvas.transform, "HintText",
-            "P1: Flechas moverse - Espacio saltar - Ctrl ataque - Alt Súper de Equipo", 20,
+            "P1: A/D moverse - W saltar - J ataque - K Súper de Equipo - L Asistencia", 20,
             new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
             new Vector2(0f, 25f), new Vector2(1100f, 28f));
 

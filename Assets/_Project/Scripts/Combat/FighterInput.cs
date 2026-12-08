@@ -34,34 +34,58 @@ public class FighterInput
         if (Mathf.Abs(padMove) > 0.15f)
             return Mathf.Clamp(padMove, -1f, 1f);
 
-        // 2. Teclado (Input legacy, el que ya usa FighterController)
-        return isPlayerOne
-            ? Input.GetAxisRaw("Horizontal")
-            : Input.GetAxisRaw("Horizontal_P2");
+        // 2. Teclado
+        // P1: WASD (A izquierda, D derecha), en lugar de las flechas.
+        // P2: flechas izquierda/derecha.
+        if (isPlayerOne)
+        {
+            float move = 0f;
+            if (Input.GetKey(KeyCode.A)) move -= 1f;
+            if (Input.GetKey(KeyCode.D)) move += 1f;
+            return move;
+        }
+        float p2Move = 0f;
+        if (Input.GetKey(KeyCode.LeftArrow)) p2Move -= 1f;
+        if (Input.GetKey(KeyCode.RightArrow)) p2Move += 1f;
+        if (Mathf.Abs(p2Move) > 0f) return p2Move;
+        try { return Input.GetAxisRaw("Horizontal_P2"); } catch { return 0f; }
     }
 
     public bool GetJumpDown()
     {
-        return GetPadButtonDown(PadButton.Jump) ||
-            Input.GetButtonDown(isPlayerOne ? "Jump" : "Jump_P2");
+        if (GetPadButtonDown(PadButton.Jump)) return true;
+        // P1: W o Espacio. P2: flecha arriba.
+        if (isPlayerOne)
+            return Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.Space)
+                || Input.GetButtonDown("Jump");
+        return Input.GetKeyDown(KeyCode.UpArrow)
+            || Input.GetButtonDown("Jump_P2");
     }
 
     public bool GetLightDown()
     {
-        return GetPadButtonDown(PadButton.Light) ||
-            Input.GetButtonDown(isPlayerOne ? "Fire1" : "Fire1_P2");
+        if (GetPadButtonDown(PadButton.Light)) return true;
+        // P1: J (ataque ligero). P2: tecla 1 del teclado numérico / Fire1_P2.
+        if (isPlayerOne)
+            return Input.GetKeyDown(KeyCode.J) || Input.GetButtonDown("Fire1");
+        return Input.GetButtonDown("Fire1_P2");
     }
 
     public bool GetSuperDown()
     {
-        return GetPadButtonDown(PadButton.Super) ||
-            Input.GetButtonDown(isPlayerOne ? "Fire2" : "Fire2_P2");
+        if (GetPadButtonDown(PadButton.Super)) return true;
+        // P1: K (Súper de Equipo). P2: Fire2_P2.
+        if (isPlayerOne)
+            return Input.GetKeyDown(KeyCode.K) || Input.GetButtonDown("Fire2");
+        return Input.GetButtonDown("Fire2_P2");
     }
 
     public bool GetAssistDown()
     {
         bool key = false;
         try { key = Input.GetButtonDown("Fire3"); } catch { key = false; }
+        // P1: L (Asistencia).
+        if (isPlayerOne && Input.GetKeyDown(KeyCode.L)) key = true;
         return GetPadButtonDown(PadButton.Assist) || key;
     }
 
