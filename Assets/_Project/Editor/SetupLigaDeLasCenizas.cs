@@ -57,6 +57,31 @@ public static class SetupLigaDeLasCenizas
     const string MiraIdle = "Assets/_Project/Sprites/Mira/mira_idle_sheet.png";
     const string RenIdle = "Assets/_Project/Sprites/Ren/ren_idle_sheet.png";
 
+    // Plantilla completa: 20 luchadores (Kael, Mira, Ren + 17).
+    // Los nuevos usan la hoja de sprites de un luchador base con su
+    // propio tinte, hasta que tengan hojas propias.
+    // id, nombre, vida, fuerza, técnica, aguante, base, tinte.
+    static readonly (string id, string name, int hp, int f, int t, int a, string baseId, Color tint)[] RosterExtra =
+    {
+        ("Yuna", "Yuna", 950, 9, 13, 8, "Mira", new Color(0.55f, 0.85f, 0.95f)),
+        ("Dante", "Dante", 1050, 13, 9, 9, "Kael", new Color(1f, 0.45f, 0.2f)),
+        ("Sombra", "Sombra", 900, 11, 12, 7, "Kael", new Color(0.35f, 0.3f, 0.5f)),
+        ("Luna", "Luna", 880, 8, 13, 8, "Mira", new Color(0.8f, 0.75f, 1f)),
+        ("Brax", "Brax", 1300, 13, 6, 16, "Ren", new Color(0.35f, 0.6f, 0.3f)),
+        ("Nia", "Nia", 920, 10, 12, 8, "Mira", new Color(1f, 0.85f, 0.25f)),
+        ("Kuro", "Kuro", 1000, 12, 11, 9, "Kael", new Color(0.15f, 0.2f, 0.35f)),
+        ("Aria", "Aria", 900, 8, 14, 7, "Mira", new Color(1f, 0.6f, 0.8f)),
+        ("Volkan", "Volkan", 1250, 14, 7, 13, "Ren", new Color(1f, 0.35f, 0.1f)),
+        ("Ivy", "Ivy", 940, 9, 12, 9, "Mira", new Color(0.4f, 0.85f, 0.4f)),
+        ("Rex", "Rex", 1150, 13, 8, 12, "Ren", new Color(0.7f, 0.35f, 0.2f)),
+        ("Saya", "Saya", 890, 9, 13, 8, "Mira", new Color(0.65f, 0.9f, 1f)),
+        ("Orion", "Orion", 1020, 11, 11, 10, "Kael", new Color(1f, 0.8f, 0.3f)),
+        ("Vera", "Vera", 1100, 12, 9, 13, "Ren", new Color(0.6f, 0.65f, 0.7f)),
+        ("Ash", "Ash", 980, 11, 10, 9, "Kael", new Color(0.55f, 0.55f, 0.55f)),
+        ("Ember", "Ember", 930, 10, 12, 8, "Mira", new Color(1f, 0.55f, 0.25f)),
+        ("Titan", "Titan", 1350, 14, 6, 15, "Ren", new Color(0.6f, 0.5f, 0.4f)),
+    };
+
     // ================================================================
     // Entrada del menú
     // ================================================================
@@ -84,6 +109,13 @@ public static class SetupLigaDeLasCenizas
         FighterData kael = CreateFighter("Kael", 1000, 12, 8, 10);
         FighterData mira = CreateFighter("Mira", 900, 8, 12, 8);
         FighterData ren = CreateFighter("Ren", 1200, 10, 8, 14);
+        // Los 17 restantes de la plantilla de 20.
+        foreach (var r in RosterExtra)
+        {
+            FighterData f = CreateFighter(r.id, r.hp, r.f, r.t, r.a);
+            f.tint = r.tint;
+            EditorUtility.SetDirty(f);
+        }
 
         // ---------- 2. PerkData ----------
         CreatePerk("Vinculo_Kael_Mira_Nivel1",
@@ -147,9 +179,16 @@ public static class SetupLigaDeLasCenizas
 
         // ---------- 4. Prefabs ----------
         Button choiceButton = CreateChoiceButtonPrefab();
-        CreateFighterPrefab(kael, KaelIdle);
-        CreateFighterPrefab(mira, MiraIdle);
-        CreateFighterPrefab(ren, RenIdle);
+        CreateFighterPrefab(kael, KaelIdle, Color.white, "Kael");
+        CreateFighterPrefab(mira, MiraIdle, Color.white, "Mira");
+        CreateFighterPrefab(ren, RenIdle, Color.white, "Ren");
+        foreach (var r in RosterExtra)
+        {
+            FighterData f = AssetDatabase.LoadAssetAtPath<FighterData>(FightersPath + "/" + r.id + ".asset");
+            if (f == null) continue;
+            string idle = r.baseId == "Kael" ? KaelIdle : r.baseId == "Mira" ? MiraIdle : RenIdle;
+            CreateFighterPrefab(f, idle, r.tint, r.baseId);
+        }
         AssetDatabase.SaveAssets();
 
         // ---------- 5. Escenas ----------
@@ -200,8 +239,8 @@ public static class SetupLigaDeLasCenizas
         // Dejar abierta la escena inicial.
         EditorSceneManager.OpenScene(ScenesPath + "/Bootstrap.unity");
 
-        Debug.Log("[Setup Liga] Setup completo: 3 FighterData, 4 PerkData, 7 StoryNode, " +
-            "3 prefabs de luchador, 1 prefab de botón de diálogo y 7 escenas en Build Settings. " +
+        Debug.Log("[Setup Liga] Setup completo: 20 FighterData, 4 PerkData, 7 StoryNode, " +
+            "20 prefabs de luchador, 1 prefab de botón de diálogo y 7 escenas en Build Settings. " +
             "Pulsa Play desde Bootstrap. Lee Assets/_Project/SETUP.md para los pasos a mano.");
     }
 
@@ -272,7 +311,7 @@ public static class SetupLigaDeLasCenizas
     // ================================================================
     // Prefabs
     // ================================================================
-    static GameObject CreateFighterPrefab(FighterData data, string idleSpritePath)
+    static GameObject CreateFighterPrefab(FighterData data, string idleSpritePath, Color tint, string baseId)
     {
         string prefabPath = FighterPrefabsPath + "/" + data.fighterId + ".prefab";
         if (AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath) != null)
@@ -282,8 +321,11 @@ public static class SetupLigaDeLasCenizas
 
         // Sprite (la hoja idle completa como placeholder; hay que
         // cortarla en el Sprite Editor, ver SETUP.md).
+        // Los 17 nuevos llevan el tinte de su color para distinguirse
+        // del luchador base del que usan la hoja.
         SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
         sr.sprite = LoadSprite(idleSpritePath);
+        sr.color = tint;
         sr.sortingOrder = 0;
 
         // Rigidbody2D: Dynamic, sin rotación, gravedad 3 (según README).
@@ -349,6 +391,14 @@ public static class SetupLigaDeLasCenizas
         if (fresh != null)
         {
             fresh.prefab = prefab;
+            fresh.tint = tint;
+            // El controller es el del luchador base (los 17 nuevos no
+            // tienen hojas propias). Setup Animaciones debe correrse
+            // antes que Setup Completo para que exista.
+            var controller = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(
+                $"Assets/_Project/Animations/{baseId}/{baseId}.controller");
+            if (controller != null) fresh.animatorController = controller;
+            else Debug.LogWarning($"[Setup Liga] Sin AnimatorController para {data.fighterId} (base {baseId}). Corre Setup Animaciones primero.");
             EditorUtility.SetDirty(fresh);
         }
         else

@@ -35,9 +35,17 @@ public class FighterController : MonoBehaviour
     public bool useAI; // P2: el bot pelea solo (ataca, bloquea, salta)
     public bool isKO;
     public bool IsAttacking => isAttacking;
-    // Advance Strike (KOF XV): contraataque que absorbe golpes.
-    public bool advanceStrikeActive;
-    private float advanceTimer;
+    // Patada visible: la hoja de ataque pesado es un puñetazo con
+    // arco, no una patada, así que la patada lleva una pierna
+    // extendida que se ve al patear (como en KOF 2002: la pierna
+    // sale, se queda extendida y vuelve). Sin esto el pie no se mueve.
+    private GameObject kickLeg;
+    private SpriteRenderer kickLegSR;
+    private float kickVisualTimer;
+    private float kickVisualDuration;
+    // Aturdimiento al recibir un golpe: la patada aturde más que
+    // el puño, por eso se siente más pesada.
+    private float hitstunTimer;
 
     private float moveInput;
     private bool isGrounded;
@@ -67,6 +75,22 @@ public class FighterController : MonoBehaviour
     void Awake()
     {
         input = new FighterInput(isPlayerOne);
+        // Pierna de la patada, hija del luchador: se gira sola al
+        // girar el luchador (localScale.x = -1 al mirar a la izquierda).
+        kickLeg = new GameObject("KickLeg");
+        kickLeg.transform.SetParent(transform);
+        kickLeg.transform.localPosition = new Vector3(0.15f, 0.55f, 0f);
+        kickLeg.transform.localRotation = Quaternion.Euler(0f, 0f, -12f);
+        var legTex = new Texture2D(16, 16);
+        var legPx = new Color[256];
+        for (int i = 0; i < legPx.Length; i++) legPx[i] = Color.white;
+        legTex.SetPixels(legPx);
+        legTex.Apply();
+        kickLegSR = kickLeg.AddComponent<SpriteRenderer>();
+        kickLegSR.sprite = Sprite.Create(legTex, new Rect(0, 0, 16, 16), new Vector2(0f, 0.5f), 16f);
+        kickLegSR.sortingOrder = 1;
+        kickLeg.transform.localScale = new Vector3(0f, 0.22f, 1f);
+        kickLeg.SetActive(false);
         // Si las referencias no quedaron asignadas en el prefab
         // (el setup no las guardó), se resuelven solas en runtime.
         if (rb == null) rb = GetComponent<Rigidbody2D>();
@@ -108,6 +132,16 @@ public class FighterController : MonoBehaviour
             currentHealth = Mathf.Min(data.maxHealth, currentHealth + data.maxHealth / 4);
         }
         isGrounded = true;
+        // Color de la pierna: pantalón oscuro del luchador, o su
+        // tinte oscurecido si es un personaje de la plantilla nueva.
+        if (kickLegSR != null && data != null)
+        {
+            Color leg = data.fighterId == "Kael" ? new Color(0.1f, 0.1f, 0.25f)
+                : data.fighterId == "Mira" ? new Color(0.25f, 0.1f, 0.35f)
+                : data.fighterId == "Ren" ? new Color(0.3f, 0.2f, 0.12f)
+                : new Color(data.tint.r * 0.55f, data.tint.g * 0.55f, data.tint.b * 0.55f);
+            kickLegSR.color = leg;
+        }
         // Por si isPlayerOne cambió en el Inspector después de Awake
         input = new FighterInput(isPlayerOne);
     }
@@ -138,6 +172,31 @@ public class FighterController : MonoBehaviour
         {
             advanceTimer -= Time.deltaTime;
             if (advanceTimer <= 0f) advanceStrikeActive = false;
+        }
+
+        // Animación de la pierna en la patada: sale rápido, se queda
+        // extendida un momento y vuelve.
+        if (kickVisualTimer > 0f)
+        {
+            kickVisualTimer -= Time.deltaTime;
+            float p = 1f - kickVisualTimer / kickVisualDuration;
+            float ext = p < 0.3f ? p / 0.3f : (p < 0.7f ? 1f : 1f - (p - 0.7f) / 0.3f);
+            if (kickLeg != null)
+            {
+                if (!kickLeg.activeSelf) kickLeg.SetActive(true);
+                kickLeg.transform.localScale = new Vector3(0.95f * ext, 0.22f, 1f);
+            }
+        }
+        else if (kickLeg != null && kickLeg.activeSelf)
+        {
+            kickLeg.SetActive(false);
+        }
+
+        // Aturdido por un golpe: no se mueve ni pega hasta que pasa.
+        if (hitstunTimer > 0f)
+        {
+            hitstunTimer -= Time.deltaTime;
+            return;
         }
 
         if (useAI)
@@ -369,6 +428,16 @@ public class FighterController : MonoBehaviour
     void StartAttack(int damage, float duration, Vector3 hitboxPos, string trigger)
     {
         isAttacking = true;
+        // La patada se tiene que VER como patada: la pierna sale
+        // extendida y el luchador da un paso hacia adelante, como
+        // en KOF 2002. El puño no hace esto.
+        if (trigger == "Kick")
+        {
+            kickVisualTimer = duration;
+            kickVisualDuration = duration;
+            if (isGrounded && rb != null)
+                rb.linearVelocity = new Vector2((facingRight ? 1f : -1f) * 2.5f, rb.linearVelocity.y);
+        }
         // Animación según el estado: en el aire, agachado o de pie.
         // Si el controller no tiene ese trigger, cae al de pie.
         string stateTrigger = trigger;
@@ -545,13 +614,16 @@ public class FighterController : MonoBehaviour
         // Al recibir daño, se llena Ceniza para comeback
         ashMeter = Mathf.Clamp(ashMeter + finalDamage * 0.15f, 0, 100);
 
+        // Aturdimiento: la patada aturde más que el puño.
+        bool strongHit = finalDamage >= 80;
+        hitstunTimer = strongHit ? 0.35f : 0.2f;
+
         if (HasAnimator() && HasTrigger("Hurt")) animator.SetTrigger("Hurt");
         Debug.Log($"{data.displayName} recibe {finalDamage}. Vida: {currentHealth}");
 
         // Que el golpe SE SIENTA: empuje hacia atrás, pausa de
         // impacto (hitstop) y sacudida de cámara en golpes fuertes
         // (patada, súper, Advance Strike). La patada empuja más.
-        bool strongHit = finalDamage >= 80;
         if (rb != null && attacker != null)
         {
             float dir = transform.position.x >= attacker.position.x ? 1f : -1f;

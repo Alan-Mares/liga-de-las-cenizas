@@ -11,4 +11,6 @@ public class FighterData : ScriptableObject
     public int aguante = 10;  // Defensa
     public RuntimeAnimatorController animatorController;
     public GameObject prefab;
+    public Color tint = Color.white; // Color del sprite: los 17 nuevos
+    // usan la hoja de un luchador base con su propio tinte.
 }
