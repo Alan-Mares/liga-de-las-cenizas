@@ -1027,6 +1027,7 @@ public static class SetupLigaDeLasCenizas
             {
                 if (obj is Sprite s) { sprite = s; break; }
             }
+        }
         if (sprite == null)
         {
             Debug.LogWarning("[Setup Liga] No se encontró el sprite en " + path +
