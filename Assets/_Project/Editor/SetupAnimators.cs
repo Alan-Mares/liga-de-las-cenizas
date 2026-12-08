@@ -23,6 +23,7 @@
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.Animations;
+using UnityEditor.U2D.Sprites;
 using UnityEngine;
 
 public static class SetupAnimators
@@ -134,28 +135,38 @@ public static class SetupAnimators
         return clip;
     }
 
-    // Sprite Mode: Multiple con un SpriteMetaData por celda de 64x64.
+    // Sprite Mode: Multiple con un SpriteRect por celda de 64x64.
+    // En Unity 6, TextureImporter.spritesheet está obsoleto y
+    // SpriteMetaData.alignment ya no acepta el enum: se usa
+    // ISpriteEditorDataProvider.
     static void SliceSheet(string path, int frames)
     {
         var importer = (TextureImporter)AssetImporter.GetAtPath(path);
         if (importer == null || frames <= 0) return;
-        if (importer.spriteImportMode == SpriteImportMode.Multiple &&
-            importer.spritesheet != null && importer.spritesheet.Length == frames)
-            return;
+
+        var factory = new SpriteDataProviderFactories();
+        var provider = factory.GetSpriteEditorDataProviderFromObject(importer);
+        if (provider == null) return;
+        provider.InitSpriteEditorDataProvider();
 
         importer.spriteImportMode = SpriteImportMode.Multiple;
-        var metas = new SpriteMetaData[frames];
+        var existing = provider.GetSpriteRects();
+        if (existing != null && existing.Length == frames) return;
+
+        var rects = new List<SpriteRect>();
         for (int i = 0; i < frames; i++)
         {
-            metas[i] = new SpriteMetaData
+            rects.Add(new SpriteRect
             {
                 name = $"frame_{i}",
                 rect = new Rect(i * Cell, 0, Cell, Cell),
                 alignment = SpriteAlignment.Custom,
                 pivot = new Vector2(28f / Cell, 4f / Cell),
-            };
+                border = Vector4.zero,
+            });
         }
-        importer.spritesheet = metas;
+        provider.SetSpriteRects(rects.ToArray());
+        provider.Apply();
         importer.SaveAndReimport();
     }
 
