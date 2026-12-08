@@ -91,7 +91,7 @@ public class CharacterSelect : MonoBehaviour
         {
             var f = lastClicked ?? (selected.Count > 0 ? selected[selected.Count - 1] : null);
             infoText.text = f != null
-                ? $"{f.displayName}  —  Vida {f.maxHealth}  ·  Fuerza {f.fuerza}  ·  Técnica {f.tecnica}  ·  Aguante {f.aguante}"
+                ? $"{f.displayName}  —  {(string.IsNullOrEmpty(f.element) ? "Sin elemento" : f.element)}  ·  Vida {f.maxHealth}  ·  Fuerza {f.fuerza}  ·  Técnica {f.tecnica}  ·  Aguante {f.aguante}"
                 : "Toca un luchador para ver sus stats. Elige 3 en orden.";
         }
 

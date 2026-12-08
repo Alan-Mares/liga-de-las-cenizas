@@ -493,7 +493,13 @@ public class BattleManager : MonoBehaviour
         var sprite = Sprite.Create(tex, new Rect(0, 0, 16, 16), new Vector2(0.5f, 0.5f), 32f);
         var sr = go.AddComponent<SpriteRenderer>();
         sr.sprite = sprite;
-        sr.color = assistData.fighterId == "Mira" ? new Color(0.7f, 0.3f, 1f)
+        // El poder de la asistencia es del elemento del que asiste:
+        // agua azul, fuego naranja, oscuridad morada, etc. Si el
+        // FighterData es de antes de los elementos (element vacío),
+        // se usan los colores viejos de Mira/Ren.
+        sr.color = !string.IsNullOrEmpty(assistData.element)
+            ? assistData.elementColor
+            : assistData.fighterId == "Mira" ? new Color(0.7f, 0.3f, 1f)
             : assistData.fighterId == "Ren" ? new Color(1f, 0.6f, 0.2f)
             : Color.yellow;
         // Bola del tamaño de una mano (0.5 unidades), no de 2.

@@ -42,6 +42,10 @@ public class FighterController : MonoBehaviour
     // Aturdimiento al recibir un golpe: la patada aturde más que
     // el puño, por eso se siente más pesada.
     private float hitstunTimer;
+    // Squash & stretch: al aterrizar el cuerpo se aplasta un poco
+    // y al saltar se estira, para que no se vean tan tiezos. 1 = normal.
+    private float squashY = 1f;
+    private bool wasGrounded = true;
 
     private float moveInput;
     private bool isGrounded;
@@ -176,6 +180,12 @@ public class FighterController : MonoBehaviour
         }
         if (isGrounded) jumpCount = 0;
 
+        // Aterrizaje: el cuerpo se aplasta un momento y vuelve,
+        // como en los juegos de pelea con squash & stretch.
+        if (!wasGrounded && isGrounded) squashY = 0.8f;
+        wasGrounded = isGrounded;
+        squashY = Mathf.MoveTowards(squashY, 1f, Time.deltaTime * 4f);
+
         // Agacharse: S en P1, flecha abajo en P2. El bot se agacha a veces.
         bool isCrouching = (useAI ? aiCrouch : input.GetCrouch()) && isGrounded && !isAttacking;
         if (isCrouching) moveInput = 0f;
@@ -192,7 +202,7 @@ public class FighterController : MonoBehaviour
         // El GroundCheck se baja en local para seguir tocando el
         // suelo con la escala reducida y que no parpadee.
         var sc = transform.localScale;
-        float targetY = isCrouching ? 0.65f : 1f;
+        float targetY = (isCrouching ? 0.65f : 1f) * squashY;
         if (Mathf.Abs(sc.y - targetY) > 0.01f)
             transform.localScale = new Vector3(sc.x, targetY, sc.z);
         if (groundCheck != null)
@@ -355,6 +365,8 @@ public class FighterController : MonoBehaviour
     {
         jumpCount++;
         rb.linearVelocity = new Vector2(rb.linearVelocity.x, jumpForce);
+        // Al saltar el cuerpo se estira un poco.
+        squashY = 1.12f;
         if (HasAnimator() && HasTrigger("Jump")) animator.SetTrigger("Jump");
     }
 

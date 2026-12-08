@@ -58,28 +58,28 @@ public static class SetupLigaDeLasCenizas
     const string RenIdle = "Assets/_Project/Sprites/Ren/ren_idle_sheet.png";
 
     // Plantilla completa: 20 luchadores (Kael, Mira, Ren + 17).
-    // Los nuevos usan la hoja de sprites de un luchador base con su
-    // propio tinte, hasta que tengan hojas propias.
-    // id, nombre, vida, fuerza, técnica, aguante, base, tinte.
-    static readonly (string id, string name, int hp, int f, int t, int a, string baseId, Color tint)[] RosterExtra =
+    // Cada uno tiene su propio elemento: su poder (súper y asistencia)
+    // se ve con su color y su forma. id, nombre, vida, fuerza,
+    // técnica, aguante, base, tinte, elemento, color del elemento.
+    static readonly (string id, string name, int hp, int f, int t, int a, string baseId, Color tint, string element, Color elementColor)[] RosterExtra =
     {
-        ("Yuna", "Yuna", 950, 9, 13, 8, "Mira", new Color(0.55f, 0.85f, 0.95f)),
-        ("Dante", "Dante", 1050, 13, 9, 9, "Kael", new Color(1f, 0.45f, 0.2f)),
-        ("Sombra", "Sombra", 900, 11, 12, 7, "Kael", new Color(0.35f, 0.3f, 0.5f)),
-        ("Luna", "Luna", 880, 8, 13, 8, "Mira", new Color(0.8f, 0.75f, 1f)),
-        ("Brax", "Brax", 1300, 13, 6, 16, "Ren", new Color(0.35f, 0.6f, 0.3f)),
-        ("Nia", "Nia", 920, 10, 12, 8, "Mira", new Color(1f, 0.85f, 0.25f)),
-        ("Kuro", "Kuro", 1000, 12, 11, 9, "Kael", new Color(0.15f, 0.2f, 0.35f)),
-        ("Aria", "Aria", 900, 8, 14, 7, "Mira", new Color(1f, 0.6f, 0.8f)),
-        ("Volkan", "Volkan", 1250, 14, 7, 13, "Ren", new Color(1f, 0.35f, 0.1f)),
-        ("Ivy", "Ivy", 940, 9, 12, 9, "Mira", new Color(0.4f, 0.85f, 0.4f)),
-        ("Rex", "Rex", 1150, 13, 8, 12, "Ren", new Color(0.7f, 0.35f, 0.2f)),
-        ("Saya", "Saya", 890, 9, 13, 8, "Mira", new Color(0.65f, 0.9f, 1f)),
-        ("Orion", "Orion", 1020, 11, 11, 10, "Kael", new Color(1f, 0.8f, 0.3f)),
-        ("Vera", "Vera", 1100, 12, 9, 13, "Ren", new Color(0.6f, 0.65f, 0.7f)),
-        ("Ash", "Ash", 980, 11, 10, 9, "Kael", new Color(0.55f, 0.55f, 0.55f)),
-        ("Ember", "Ember", 930, 10, 12, 8, "Mira", new Color(1f, 0.55f, 0.25f)),
-        ("Titan", "Titan", 1350, 14, 6, 15, "Ren", new Color(0.6f, 0.5f, 0.4f)),
+        ("Yuna", "Yuna", 950, 9, 13, 8, "Mira", new Color(0.55f, 0.85f, 0.95f), "Naturaleza", new Color(0.3f, 0.8f, 0.3f)),
+        ("Dante", "Dante", 1050, 13, 9, 9, "Kael", new Color(1f, 0.45f, 0.2f), "Oscuridad", new Color(0.6f, 0.1f, 0.25f)),
+        ("Sombra", "Sombra", 900, 11, 12, 7, "Kael", new Color(0.35f, 0.3f, 0.5f), "Oscuridad", new Color(0.55f, 0.2f, 0.9f)),
+        ("Luna", "Luna", 880, 8, 13, 8, "Mira", new Color(0.8f, 0.75f, 1f), "Luna", new Color(0.8f, 0.8f, 1f)),
+        ("Brax", "Brax", 1300, 13, 6, 16, "Ren", new Color(0.35f, 0.6f, 0.3f), "Tierra", new Color(0.7f, 0.55f, 0.35f)),
+        ("Nia", "Nia", 920, 10, 12, 8, "Mira", new Color(1f, 0.85f, 0.25f), "Trueno", new Color(1f, 0.9f, 0.2f)),
+        ("Kuro", "Kuro", 1000, 12, 11, 9, "Kael", new Color(0.15f, 0.2f, 0.35f), "Oscuridad", new Color(0.2f, 0.2f, 0.6f)),
+        ("Aria", "Aria", 900, 8, 14, 7, "Mira", new Color(1f, 0.6f, 0.8f), "Agua", new Color(0.2f, 0.6f, 1f)),
+        ("Volkan", "Volkan", 1250, 14, 7, 13, "Ren", new Color(1f, 0.35f, 0.1f), "Magma", new Color(1f, 0.35f, 0.05f)),
+        ("Ivy", "Ivy", 940, 9, 12, 9, "Mira", new Color(0.4f, 0.85f, 0.4f), "Planta", new Color(0.4f, 0.9f, 0.4f)),
+        ("Rex", "Rex", 1150, 13, 8, 12, "Ren", new Color(0.7f, 0.35f, 0.2f), "Bestia", new Color(0.9f, 0.6f, 0.2f)),
+        ("Saya", "Saya", 890, 9, 13, 8, "Mira", new Color(0.65f, 0.9f, 1f), "Hielo", new Color(0.5f, 0.9f, 1f)),
+        ("Orion", "Orion", 1020, 11, 11, 10, "Kael", new Color(1f, 0.8f, 0.3f), "Luz", new Color(1f, 0.95f, 0.6f)),
+        ("Vera", "Vera", 1100, 12, 9, 13, "Ren", new Color(0.6f, 0.65f, 0.7f), "Acero", new Color(0.7f, 0.75f, 0.85f)),
+        ("Ash", "Ash", 980, 11, 10, 9, "Kael", new Color(0.55f, 0.55f, 0.55f), "Ceniza", new Color(0.6f, 0.6f, 0.6f)),
+        ("Ember", "Ember", 930, 10, 12, 8, "Mira", new Color(1f, 0.55f, 0.25f), "Fuego", new Color(1f, 0.55f, 0.15f)),
+        ("Titan", "Titan", 1350, 14, 6, 15, "Ren", new Color(0.6f, 0.5f, 0.4f), "Roca", new Color(0.55f, 0.5f, 0.45f)),
     };
 
     // ================================================================
@@ -107,13 +107,21 @@ public static class SetupLigaDeLasCenizas
 
         // ---------- 1. FighterData ----------
         FighterData kael = CreateFighter("Kael", 1000, 12, 8, 10);
+        kael.element = "Fuego";
+        kael.elementColor = new Color(1f, 0.45f, 0.1f);
         FighterData mira = CreateFighter("Mira", 900, 8, 12, 8);
+        mira.element = "Luz";
+        mira.elementColor = new Color(1f, 0.85f, 0.3f);
         FighterData ren = CreateFighter("Ren", 1200, 10, 8, 14);
+        ren.element = "Tierra";
+        ren.elementColor = new Color(0.65f, 0.5f, 0.3f);
         // Los 17 restantes de la plantilla de 20.
         foreach (var r in RosterExtra)
         {
             FighterData f = CreateFighter(r.id, r.hp, r.f, r.t, r.a);
             f.tint = r.tint;
+            f.element = r.element;
+            f.elementColor = r.elementColor;
             EditorUtility.SetDirty(f);
         }
 
