@@ -107,7 +107,7 @@ public class DialogueUI : MonoBehaviour
             }
             battleBtn.GetComponentInChildren<TMP_Text>().text = "Ir a la batalla";
             battleBtn.onClick.AddListener(() =>
-                UnityEngine.SceneManagement.SceneManager.LoadScene("Battle"));
+                UnityEngine.SceneManagement.SceneManager.LoadScene("CharacterSelect"));
         }
     }
 

@@ -178,16 +178,18 @@ public static class SetupLigaDeLasCenizas
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
         // ---------- 4. Prefabs ----------
+        // Cada luchador usa su propia hoja idle y su propio
+        // AnimatorController (los 17 nuevos ya tienen arte propio).
         Button choiceButton = CreateChoiceButtonPrefab();
-        CreateFighterPrefab(kael, KaelIdle, Color.white, "Kael");
-        CreateFighterPrefab(mira, MiraIdle, Color.white, "Mira");
-        CreateFighterPrefab(ren, RenIdle, Color.white, "Ren");
+        CreateFighterPrefab(kael, KaelIdle);
+        CreateFighterPrefab(mira, MiraIdle);
+        CreateFighterPrefab(ren, RenIdle);
         foreach (var r in RosterExtra)
         {
             FighterData f = AssetDatabase.LoadAssetAtPath<FighterData>(FightersPath + "/" + r.id + ".asset");
             if (f == null) continue;
-            string idle = r.baseId == "Kael" ? KaelIdle : r.baseId == "Mira" ? MiraIdle : RenIdle;
-            CreateFighterPrefab(f, idle, r.tint, r.baseId);
+            string idle = $"Assets/_Project/Sprites/{r.id}/{r.id.ToLowerInvariant()}_idle_sheet.png";
+            CreateFighterPrefab(f, idle);
         }
         AssetDatabase.SaveAssets();
 
@@ -311,7 +313,7 @@ public static class SetupLigaDeLasCenizas
     // ================================================================
     // Prefabs
     // ================================================================
-    static GameObject CreateFighterPrefab(FighterData data, string idleSpritePath, Color tint, string baseId)
+    static GameObject CreateFighterPrefab(FighterData data, string idleSpritePath)
     {
         string prefabPath = FighterPrefabsPath + "/" + data.fighterId + ".prefab";
         if (AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath) != null)
@@ -321,11 +323,10 @@ public static class SetupLigaDeLasCenizas
 
         // Sprite (la hoja idle completa como placeholder; hay que
         // cortarla en el Sprite Editor, ver SETUP.md).
-        // Los 17 nuevos llevan el tinte de su color para distinguirse
-        // del luchador base del que usan la hoja.
+        // Cada luchador lleva su propio arte, sin tinte.
         SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
         sr.sprite = LoadSprite(idleSpritePath);
-        sr.color = tint;
+        sr.color = Color.white;
         sr.sortingOrder = 0;
 
         // Rigidbody2D: Dynamic, sin rotación, gravedad 3 (según README).
@@ -391,14 +392,18 @@ public static class SetupLigaDeLasCenizas
         if (fresh != null)
         {
             fresh.prefab = prefab;
-            fresh.tint = tint;
-            // El controller es el del luchador base (los 17 nuevos no
-            // tienen hojas propias). Setup Animaciones debe correrse
-            // antes que Setup Completo para que exista.
+            // Controller propio (Setup Animaciones debe correrse
+            // antes que Setup Completo para que exista).
             var controller = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(
-                $"Assets/_Project/Animations/{baseId}/{baseId}.controller");
+                $"Assets/_Project/Animations/{data.fighterId}/{data.fighterId}.controller");
             if (controller != null) fresh.animatorController = controller;
-            else Debug.LogWarning($"[Setup Liga] Sin AnimatorController para {data.fighterId} (base {baseId}). Corre Setup Animaciones primero.");
+            else Debug.LogWarning($"[Setup Liga] Sin AnimatorController para {data.fighterId}. Corre Setup Animaciones primero.");
+            // Retrato para el selector: los 3 base usan su retrato,
+            // los 17 nuevos usan el primer frame de su hoja idle.
+            string portraitPath = data.fighterId == "Kael" ? "Assets/_Project/Portraits/kael_neutral.png"
+                : data.fighterId == "Mira" ? "Assets/_Project/Portraits/mira_neutral.png"
+                : data.fighterId == "Ren" ? "Assets/_Project/Portraits/ren_neutral.png" : null;
+            fresh.portrait = portraitPath != null ? LoadSprite(portraitPath) : LoadIdleFrame0(idleSpritePath);
             EditorUtility.SetDirty(fresh);
         }
         else
@@ -639,28 +644,43 @@ public static class SetupLigaDeLasCenizas
             new Vector2(0f, 1f), new Vector2(1f, 1f),
             new Vector2(0f, -80f), new Vector2(900f, 80f));
 
-        // Botones con el retrato de cada luchador.
-        // No se conectan aquí: no existe ningún script de selección en
-        // el proyecto (ver SETUP.md, paso manual con GameManager.SetParty).
-        CreateButton(canvas.transform, "ButtonKael", "Kael",
-            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(-380f, 60f), new Vector2(300f, 120f),
-            "Assets/_Project/Portraits/kael_neutral.png");
-        CreateButton(canvas.transform, "ButtonMira", "Mira",
-            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, 60f), new Vector2(300f, 120f),
-            "Assets/_Project/Portraits/mira_neutral.png");
-        CreateButton(canvas.transform, "ButtonRen", "Ren",
-            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(380f, 60f), new Vector2(300f, 120f),
-            "Assets/_Project/Portraits/ren_neutral.png");
-        CreateButton(canvas.transform, "ButtonFight", "Luchar",
-            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, -140f), new Vector2(320f, 64f));
-        CreateText(canvas.transform, "Note",
-            "La selección de equipo se conecta a GameManager.SetParty (ver SETUP.md)", 20,
+        // Parrilla de 5x4: CharacterSelect crea los 20 botones en
+        // runtime con los FighterData de Resources.
+        GameObject gridGO = new GameObject("Grid", typeof(RectTransform));
+        gridGO.transform.SetParent(canvas.transform, false);
+        RectTransform gridRT = gridGO.GetComponent<RectTransform>();
+        SetRect(gridRT, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(0f, 60f), new Vector2(1000f, 560f));
+        GridLayoutGroup grid = gridGO.AddComponent<GridLayoutGroup>();
+        grid.cellSize = new Vector2(180f, 130f);
+        grid.spacing = new Vector2(10f, 10f);
+        grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+        grid.constraintCount = 5;
+        grid.childAlignment = TextAnchor.MiddleCenter;
+
+        TextMeshProUGUI slotsText = CreateText(canvas.transform, "SlotsText", "", 28,
             new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-            new Vector2(0f, 40f), new Vector2(1000f, 32f));
+            new Vector2(0f, 200f), new Vector2(1100f, 40f));
+        TextMeshProUGUI infoText = CreateText(canvas.transform, "InfoText",
+            "Toca un luchador para ver sus stats. Elige 3 en orden.", 22,
+            new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+            new Vector2(0f, 150f), new Vector2(1100f, 32f));
+        Button fightButton = CreateButton(canvas.transform, "ButtonFight", "¡A LUCHAR!",
+            new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+            new Vector2(200f, 70f), new Vector2(320f, 64f));
+        Button backButton = CreateButton(canvas.transform, "ButtonBack", "Atrás",
+            new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+            new Vector2(-200f, 70f), new Vector2(320f, 64f));
+
+        GameObject csGO = new GameObject("CharacterSelect");
+        CharacterSelect cs = csGO.AddComponent<CharacterSelect>();
+        SerializedObject csSO = new SerializedObject(cs);
+        csSO.FindProperty("gridParent").objectReferenceValue = gridGO.transform;
+        csSO.FindProperty("slotsText").objectReferenceValue = slotsText;
+        csSO.FindProperty("infoText").objectReferenceValue = infoText;
+        csSO.FindProperty("fightButton").objectReferenceValue = fightButton;
+        csSO.FindProperty("backButton").objectReferenceValue = backButton;
+        csSO.ApplyModifiedProperties();
 
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene, ScenesPath + "/CharacterSelect.unity");
@@ -1007,13 +1027,24 @@ public static class SetupLigaDeLasCenizas
             {
                 if (obj is Sprite s) { sprite = s; break; }
             }
-        }
         if (sprite == null)
         {
             Debug.LogWarning("[Setup Liga] No se encontró el sprite en " + path +
                 ". Se deja en null; revisa que el PNG esté importado en el proyecto.");
         }
         return sprite;
+    }
+
+    // Primer frame de una hoja idle ya cortada (Setup Animaciones):
+    // sirve de retrato para el selector de personajes.
+    static Sprite LoadIdleFrame0(string path)
+    {
+        if (string.IsNullOrEmpty(path)) return null;
+        foreach (var obj in AssetDatabase.LoadAllAssetsAtPath(path))
+        {
+            if (obj is Sprite s && s.name == "frame_0") return s;
+        }
+        return LoadSprite(path);
     }
 
     static void EnsureFolder(string path)

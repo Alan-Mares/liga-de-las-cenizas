@@ -68,6 +68,14 @@ public class GameManager : MonoBehaviour
         currentParty = new List<FighterData>(party);
     }
 
+    // Equipo rival (bot), elegido en el selector de personajes.
+    public List<FighterData> enemyParty = new List<FighterData>();
+
+    public void SetEnemyParty(List<FighterData> party)
+    {
+        enemyParty = new List<FighterData>(party);
+    }
+
     public bool PartyContains(string fighterId)
     {
         foreach (var fighter in currentParty)

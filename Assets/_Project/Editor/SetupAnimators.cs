@@ -33,7 +33,7 @@ public static class SetupAnimators
     const string FightersDataPathOld = "Assets/_Project/ScriptableObjects/Fighters";
     const int Cell = 64;
 
-    static readonly string[] FighterNames = { "Kael", "Mira", "Ren" };
+    static readonly string[] FighterNames = { "Kael", "Mira", "Ren", "Yuna", "Dante", "Sombra", "Luna", "Brax", "Nia", "Kuro", "Aria", "Volkan", "Ivy", "Rex", "Saya", "Orion", "Vera", "Ash", "Ember", "Titan" };
 
     // Hoja -> nombre del estado. Sufijos tal cual están en Sprites/<Luchador>/.
     static readonly (string suffix, string state, int fps, bool loop)[] Sheets =

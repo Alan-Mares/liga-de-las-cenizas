@@ -65,9 +65,9 @@ public class MapUI : MonoBehaviour
     {
         if (isBattle)
         {
-            // La selección de personajes es para otro momento:
-            // de momento la batalla carga directa.
-            SceneManager.LoadScene("Battle");
+            // La selección de personajes ya existe: la batalla
+            // carga después de elegir equipo.
+            SceneManager.LoadScene("CharacterSelect");
             return;
         }
         // El nodo se guarda ANTES de cargar Dialogue, porque
