@@ -90,10 +90,24 @@ public class DialogueUI : MonoBehaviour
             btn.onClick.AddListener(() => StoryManager.Instance.ChooseOption(captured));
         }
 
-        // Si no hay opciones, es fin de nodo: vuelve al mapa
+        // Si no hay opciones, es fin de nodo: botón para ir a la batalla.
+        // Jefe_Final es el único nodo sin opciones; antes solo se
+        // escribía "Fin de nodo" en consola y no había combate.
         if (node.choices.Count == 0)
         {
             Debug.Log("Fin de nodo " + node.nodeId);
+            Button battleBtn;
+            if (choiceButtonPrefab != null)
+            {
+                battleBtn = Instantiate(choiceButtonPrefab, choicesParent);
+            }
+            else
+            {
+                battleBtn = CreateChoiceButton(choicesParent);
+            }
+            battleBtn.GetComponentInChildren<TMP_Text>().text = "Ir a la batalla";
+            battleBtn.onClick.AddListener(() =>
+                UnityEngine.SceneManagement.SceneManager.LoadScene("Battle"));
         }
     }
 
