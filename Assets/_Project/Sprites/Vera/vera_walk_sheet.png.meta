@@ -117,7 +117,7 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: cb0a3883a035f6447abb7213128d03fb
+      spriteID: 97bd612a560550f4f86046ae62154006
       internalID: 772255476
       vertices: []
       indices: 
@@ -139,7 +139,7 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: 8803b28a713c9a2459efe64af2cd3d56
+      spriteID: 1844b8961fcc2a94b921bfee2163d3ed
       internalID: 1063669377
       vertices: []
       indices: 
@@ -161,7 +161,7 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: 1a10a5edd624a3844a4d68b1a55d9ae8
+      spriteID: 7611d830ef9ced84487fecb2f84744b8
       internalID: -1024686770
       vertices: []
       indices: 
@@ -183,7 +183,7 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: 9446139bb3c138347a4e25d7b0fa19e7
+      spriteID: 4483be5606a087a4bb1bb04f80e26787
       internalID: 364736342
       vertices: []
       indices: 
@@ -205,7 +205,7 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: a13a031ae53455e4db9ac53f462a80e6
+      spriteID: 022eb8485479610498b30150d3d2ee77
       internalID: 230575177
       vertices: []
       indices: 
@@ -227,52 +227,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: e153d9b03c9395c48863af4aaeefd6ce
+      spriteID: d11dedda80d3b7141ae2acd037297985
       internalID: -1120417377
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: frame_6
-      rect:
-        serializedVersion: 2
-        x: 384
-        y: 0
-        width: 64
-        height: 64
-      alignment: 9
-      pivot: {x: 0.4375, y: 0.0625}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
-      outline: []
-      physicsShape: []
-      tessellationDetail: 0
-      bones: []
-      spriteID: d8de31585b9dbf14baba522cb570665d
-      internalID: 1661990336
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: frame_7
-      rect:
-        serializedVersion: 2
-        x: 448
-        y: 0
-        width: 64
-        height: 64
-      alignment: 9
-      pivot: {x: 0.4375, y: 0.0625}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      customData: 
-      outline: []
-      physicsShape: []
-      tessellationDetail: 0
-      bones: []
-      spriteID: 3623433598992554bb0a2955e20e99e7
-      internalID: -310415609
       vertices: []
       indices: 
       edges: []
