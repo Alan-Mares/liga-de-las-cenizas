@@ -65,6 +65,9 @@ public class FighterController : MonoBehaviour
     private Transform foeTransformCache;
     private HashSet<string> triggerNames;
     private readonly Collider2D[] groundHits = new Collider2D[8];
+    private float lastAnimSpeed = -1f;
+    private bool lastAnimGrounded;
+    private bool lastAnimCrouching;
 
     FighterController Foe()
     {
@@ -236,9 +239,24 @@ public class FighterController : MonoBehaviour
 
         if (HasAnimator())
         {
-            animator.SetFloat("Speed", Mathf.Abs(moveInput));
-            animator.SetBool("IsGrounded", isGrounded);
-            animator.SetBool("IsCrouching", isCrouching);
+            // Solo se escriben los parámetros cuando cambian:
+            // escribirlos cada frame pesa en el CPU.
+            float speed = Mathf.Abs(moveInput);
+            if (speed != lastAnimSpeed)
+            {
+                animator.SetFloat("Speed", speed);
+                lastAnimSpeed = speed;
+            }
+            if (isGrounded != lastAnimGrounded)
+            {
+                animator.SetBool("IsGrounded", isGrounded);
+                lastAnimGrounded = isGrounded;
+            }
+            if (isCrouching != lastAnimCrouching)
+            {
+                animator.SetBool("IsCrouching", isCrouching);
+                lastAnimCrouching = isCrouching;
+            }
         }
 
         // Humano: salto, puño, patada, súper y asistencia.
@@ -284,8 +302,8 @@ public class FighterController : MonoBehaviour
             // Asistencia (L): nadie la llamaba, por eso no hacía nada.
             if (input.GetAssistDown())
             {
-                var bm2 = FindAnyObjectByType<BattleManager>();
-                if (bm2 != null) bm2.CallAssist();
+                if (battleManager == null) battleManager = FindAnyObjectByType<BattleManager>();
+                if (battleManager != null) battleManager.CallAssist();
             }
         }
     }

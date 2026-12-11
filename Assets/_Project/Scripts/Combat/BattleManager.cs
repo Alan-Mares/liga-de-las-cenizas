@@ -41,6 +41,8 @@ public class BattleManager : MonoBehaviour
 
     void Start()
     {
+        // Por si se entra directo a Battle sin pasar por Bootstrap.
+        BootstrapLoader.ApplyFrameRate();
         InitBattle();
     }
 
