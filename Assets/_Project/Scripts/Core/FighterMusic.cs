@@ -16,6 +16,7 @@ using UnityEngine.SceneManagement;
 ///
 /// La música cambia sola según la escena, con fundido entre temas,
 /// baja de volumen en pausa y se silencia todo con la tecla M.
+/// Este objeto también atiende F11 para pantalla completa.
 /// </summary>
 public class FighterMusic : MonoBehaviour
 {
@@ -140,6 +141,11 @@ public class FighterMusic : MonoBehaviour
 
     void Update()
     {
+        // F11 alterna pantalla completa en el juego compilado.
+        // En el editor no aplica: ahí se maximiza la vista Game.
+        if (Input.GetKeyDown(KeyCode.F11))
+            Screen.fullScreen = !Screen.fullScreen;
+
         // M silencia o reactiva todo el sonido del juego.
         if (Input.GetKeyDown(KeyCode.M))
         {

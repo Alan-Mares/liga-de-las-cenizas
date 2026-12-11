@@ -57,6 +57,7 @@ Todo el sonido se genera por código, sin archivos de audio:
 - **Grito del apoyo**: el compañero entra gritando, con un tono distinto según el personaje (los grandotes más grave, ellas más agudo). También se grita al lanzar el Súper.
 - **Cinco músicas en bucle**: una tranquila para el menú (y la pantalla de derrota), una tensa para la ruleta y el orden de pelea, y tres de batalla que suben de intensidad según la tercia del ciclo: rock en las primeras, tema rápido en las de en medio y tema épico en las últimas. Cambian solas con fundido y bajan de volumen en pausa.
 - **M**: silencia o reactiva todo el sonido.
+- **F11**: alterna pantalla completa en el juego compilado (en el editor, maximiza la vista Game con clic derecho en su pestaña → Maximize, o Shift+Espacio).
 
 ## Mando
 
