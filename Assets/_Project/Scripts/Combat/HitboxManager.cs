@@ -27,15 +27,22 @@ public class HitboxManager : MonoBehaviour
     {
         if (owner != null && owner.data != null)
             currentDamage = 20 + owner.data.fuerza * 4;
-        alreadyHit.Clear();
-        attackHitbox.enabled = true;
+        ActivateHitbox();
     }
 
-    // Animation Event con parámetro int, para ataques con distinto daño
+    // Ataques con daño propio, como la patada. No debe llamar a
+    // EnableHitbox() porque ese recalcula el daño del puño y
+    // borraba el daño mayor que se acababa de asignar.
     public void EnableHitbox(int damage)
     {
         currentDamage = damage;
-        EnableHitbox();
+        ActivateHitbox();
+    }
+
+    void ActivateHitbox()
+    {
+        alreadyHit.Clear();
+        if (attackHitbox != null) attackHitbox.enabled = true;
     }
 
     // Animation Event: se llama al terminar el frame activo

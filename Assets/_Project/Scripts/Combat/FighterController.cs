@@ -49,6 +49,11 @@ public class FighterController : MonoBehaviour
     private bool wasGrounded = true;
 
     private float moveInput;
+    // Dirección sostenida antes de agacharse. Al agacharse el
+    // movimiento se pone en 0, pero S + atrás debe seguir contando
+    // como bloqueo agachado; por eso se guarda aparte.
+    private float rawMoveInput;
+    private bool wasBlocking;
     private bool isGrounded;
     private bool facingRight = true;
     private bool isAttacking;
@@ -184,11 +189,13 @@ public class FighterController : MonoBehaviour
         if (useAI)
         {
             DecideAI();
+            rawMoveInput = moveInput;
         }
         else
         {
             // Teclado o mando, lo decide FighterInput: si hay mando, manda el mando.
-            moveInput = input.GetMove();
+            rawMoveInput = input.GetMove();
+            moveInput = rawMoveInput;
         }
 
         // El GroundCheck estaba detectando el propio collider del
@@ -218,11 +225,15 @@ public class FighterController : MonoBehaviour
         if (isCrouching) moveInput = 0f;
 
         // Bloqueo: si el rival está pegando y se sostiene hacia
-        // atrás, se ve la pose de bloqueo.
+        // atrás, se ve la pose de bloqueo. También vale agachado:
+        // S + atrás cubre aunque moveInput ya se puso en 0 para
+        // que el personaje no camine mientras está agachado.
         var foe = Foe();
-        bool holdingBack = isGrounded && ((facingRight && moveInput < 0f) || (!facingRight && moveInput > 0f));
-        if (holdingBack && foe != null && foe.IsAttacking && HasAnimator() && HasTrigger("Block"))
+        bool holdingBack = IsHoldingBack(opponent);
+        bool showBlock = holdingBack && foe != null && foe.IsAttacking;
+        if (showBlock && !wasBlocking && HasAnimator() && HasTrigger("Block"))
             animator.SetTrigger("Block");
+        wasBlocking = showBlock;
 
         // Agacharse se tiene que ver: no hay clip de agacharse,
         // así que se baja la altura del personaje mientras se agacha.
@@ -431,6 +442,31 @@ public class FighterController : MonoBehaviour
         return input != null && input.GetCrouch() && isGrounded;
     }
 
+    // ¿Está sosteniendo hacia atrás para cubrirse? Se lee la
+    // dirección cruda, no moveInput, porque al agacharse con S
+    // moveInput se pone en 0 y antes eso hacía que S + atrás no
+    // bloqueara y el golpe entrara completo.
+    bool IsHoldingBack(Transform attacker = null)
+    {
+        if (!isGrounded || isAttacking || hitstunTimer > 0f) return false;
+
+        float heldDirection = useAI
+            ? moveInput
+            : input != null ? input.GetMove() : rawMoveInput;
+        if (Mathf.Abs(heldDirection) < 0.1f) return false;
+
+        // Atrás es alejarse de quien pega, no solo lo contrario
+        // de hacia dónde mira el sprite.
+        if (attacker != null)
+        {
+            float attackerSide = attacker.position.x - transform.position.x;
+            if (Mathf.Abs(attackerSide) > 0.01f)
+                return heldDirection * attackerSide < 0f;
+        }
+
+        return facingRight ? heldDirection < 0f : heldDirection > 0f;
+    }
+
     void StartAttack(int damage, float duration, Vector3 hitboxPos, string trigger)
     {
         isAttacking = true;
@@ -589,8 +625,8 @@ public class FighterController : MonoBehaviour
 
         // Bloqueo: si se sostiene hacia atrás (alejándose del
         // rival) y se está en el suelo, el golpe se cubre y no
-        // quita vida. Sin esto, esquivar no servía de nada.
-        bool holdingBack = isGrounded && ((facingRight && moveInput < 0f) || (!facingRight && moveInput > 0f));
+        // quita vida. También cubre agachado con S + atrás.
+        bool holdingBack = IsHoldingBack(attacker);
         if (holdingBack)
         {
             // Un especial bloqueado sí roza 1 de vida (chip damage,
