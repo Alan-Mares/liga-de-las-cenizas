@@ -762,9 +762,9 @@ public static class SetupLigaDeLasCenizas
             new Vector2(0f, 80f), new Vector2(600f, 100f));
         koText.gameObject.SetActive(false);
         CreateText(canvas.transform, "HintText",
-            "P1: A/D moverse - W saltar - S agacharse - J puño - U patada - I Advance Strike - K activar apoyo - P poder - L Asistencia", 20,
+            "P1: A/D moverse - W saltar - S agacharse - J puño - U patada - I Advance Strike - K activar apoyo - P poder - L Asistencia - ESC pausa", 20,
             new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-            new Vector2(0f, 25f), new Vector2(1100f, 28f));
+            new Vector2(0f, 25f), new Vector2(1300f, 28f));
 
         // BattleHUD existe con sus barras asignadas, pero BattleManager
         // no lo referencia en el código actual: el HUD no se actualiza
@@ -784,6 +784,36 @@ public static class SetupLigaDeLasCenizas
         hudSO.FindProperty("roundText").objectReferenceValue = roundText;
         hudSO.FindProperty("koText").objectReferenceValue = koText;
         hudSO.ApplyModifiedProperties();
+
+        // Pausa con Escape: panel oscuro encima del HUD con
+        // Continuar, ruleta de personajes o menú.
+        Image pausePanel = CreateFullscreenImage(canvas.transform, "PausePanel",
+            "Assets/_Project/Backgrounds/bg_mainmenu.png");
+        pausePanel.color = new Color(0f, 0f, 0f, 0.7f);
+        CreateText(pausePanel.transform, "PauseTitle", "PAUSA", 64,
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(0f, 180f), new Vector2(800f, 90f));
+        GameObject pauseGO = new GameObject("PauseMenu");
+        PauseMenu pauseMenu = pauseGO.AddComponent<PauseMenu>();
+        SerializedObject pauseSO = new SerializedObject(pauseMenu);
+        pauseSO.FindProperty("pausePanel").objectReferenceValue = pausePanel.gameObject;
+        pauseSO.ApplyModifiedProperties();
+        Button btnResume = CreateButton(pausePanel.transform, "ButtonResume", "Continuar",
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(0f, 60f), new Vector2(380f, 64f));
+        UnityEventTools.AddPersistentListener(btnResume.onClick, pauseMenu.OnResume);
+        EditorUtility.SetDirty(btnResume.gameObject);
+        Button btnSelect = CreateButton(pausePanel.transform, "ButtonBackToSelect", "Ruleta de personajes",
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(0f, -30f), new Vector2(380f, 64f));
+        UnityEventTools.AddPersistentListener(btnSelect.onClick, pauseMenu.OnBackToSelect);
+        EditorUtility.SetDirty(btnSelect.gameObject);
+        Button btnPauseMenu = CreateButton(pausePanel.transform, "ButtonBackToMenu", "Menú",
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(0f, -120f), new Vector2(380f, 64f));
+        UnityEventTools.AddPersistentListener(btnPauseMenu.onClick, pauseMenu.OnBackToMenu);
+        EditorUtility.SetDirty(btnPauseMenu.gameObject);
+        pausePanel.gameObject.SetActive(false);
 
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene, ScenesPath + "/Battle.unity");

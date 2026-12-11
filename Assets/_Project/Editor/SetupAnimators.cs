@@ -203,13 +203,21 @@ public static class SetupAnimators
             controller = AnimatorController.CreateAnimatorControllerAtPath(path);
         controller.name = fighter;
 
+        // Limpiar lo de corridas anteriores: cada corrida de Setup
+        // Animaciones agregaba estados y transiciones encima de los
+        // viejos, y con varias corridas el juego se hacía lento.
+        AnimatorStateMachine sm = controller.layers[0].stateMachine;
+        sm.anyStateTransitions = new AnimatorStateTransition[0];
+        sm.entryTransitions = new AnimatorTransition[0];
+        sm.states = new ChildAnimatorState[0];
+        controller.parameters = new AnimatorControllerParameter[0];
+
         AddParam(controller, "Speed", AnimatorControllerParameterType.Float);
         AddParam(controller, "IsGrounded", AnimatorControllerParameterType.Bool);
         AddParam(controller, "IsCrouching", AnimatorControllerParameterType.Bool);
         foreach (string t in new[] { "LightAttack", "Kick", "AirAttack", "AirKick", "CrouchAttack", "CrouchKick", "Jump", "TeamSuper", "Hurt", "KO", "AssistAttack", "Block", "Victory" })
             AddParam(controller, t, AnimatorControllerParameterType.Trigger);
 
-        AnimatorStateMachine sm = controller.layers[0].stateMachine;
         var states = new Dictionary<string, AnimatorState>();
         foreach (var kv in clips)
         {
