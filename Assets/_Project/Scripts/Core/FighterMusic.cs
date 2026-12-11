@@ -27,6 +27,7 @@ public class FighterMusic : MonoBehaviour
     private AudioSource sourceA;
     private AudioSource sourceB;
     private AudioSource activeSource;
+    private AudioListener ownListener;
     private string currentTrack;
     private bool muted;
 
@@ -35,6 +36,8 @@ public class FighterMusic : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Init()
     {
+        // Por si una sesión anterior quedó silenciada con M.
+        AudioListener.volume = 1f;
         EnsureInstance();
         if (!subscribed)
         {
@@ -73,6 +76,7 @@ public class FighterMusic : MonoBehaviour
 
     void PlayForScene(Scene scene)
     {
+        EnsureAudioListener();
         switch (scene.name)
         {
             case "MainMenu":
@@ -87,6 +91,27 @@ public class FighterMusic : MonoBehaviour
                 break;
             // Loading y Bootstrap: sigue sonando lo que ya sonaba.
         }
+    }
+
+    // Las escenas se crean por código y su cámara no trae
+    // AudioListener: sin ese componente Unity no reproduce ningún
+    // sonido, ni música ni efectos. Aquí se pone uno propio que
+    // vive entre escenas, y se apaga si la escena ya trae el suyo
+    // para no tener dos a la vez.
+    void EnsureAudioListener()
+    {
+        bool sceneHasListener = false;
+        var listeners = FindObjectsByType<AudioListener>(
+            FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        foreach (var listener in listeners)
+        {
+            if (listener != null && listener.gameObject != gameObject && listener.enabled)
+                sceneHasListener = true;
+        }
+
+        if (ownListener == null)
+            ownListener = gameObject.AddComponent<AudioListener>();
+        ownListener.enabled = !sceneHasListener;
     }
 
     // La batalla se pone más intensa conforme avanzas en el ciclo.

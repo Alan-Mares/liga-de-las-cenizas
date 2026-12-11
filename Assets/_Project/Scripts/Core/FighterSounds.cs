@@ -137,6 +137,11 @@ public static class FighterSounds
 
         var go = new GameObject("FighterSounds");
         UnityEngine.Object.DontDestroyOnLoad(go);
+        // Sin AudioListener en la escena no se escucha nada. La
+        // música ya pone uno, pero por si un efecto suena antes,
+        // aquí también se asegura que exista.
+        if (UnityEngine.Object.FindAnyObjectByType<AudioListener>() == null)
+            go.AddComponent<AudioListener>();
         for (int i = 0; i < 8; i++)
         {
             var source = go.AddComponent<AudioSource>();

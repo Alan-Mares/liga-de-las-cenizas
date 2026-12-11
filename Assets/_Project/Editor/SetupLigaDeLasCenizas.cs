@@ -885,6 +885,9 @@ public static class SetupLigaDeLasCenizas
         GameObject go = new GameObject("Main Camera");
         go.tag = "MainCamera";
         Camera cam = go.AddComponent<Camera>();
+        // Sin AudioListener no se escucha ni la música ni los
+        // efectos: la cámara creada por código no lo trae de fábrica.
+        go.AddComponent<AudioListener>();
         cam.orthographic = true;
         cam.orthographicSize = 3.5f;
         cam.backgroundColor = new Color(0.05f, 0.05f, 0.08f);
