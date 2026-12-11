@@ -4,10 +4,10 @@ using UnityEngine;
 
 /// <summary>
 /// Controla un combate 1v1 por turnos de personajes, estilo KOF por equipos de 3 (sin tag).
-/// Cuando un luchador pierde, entra el siguiente de su equipo.
-/// La asistencia solo se puede usar una vez por pelea.
-/// El Súper de Equipo solo se habilita si la historia desbloqueó el vínculo
-/// "Vinculo_Kael_Mira_Nivel3" y Kael y Mira están en el equipo del jugador.
+/// Cuando un luchador pierde, entra el siguiente de su equipo y ambos
+/// vuelven a sus posiciones iniciales.
+/// El compañero de apoyo siempre es el siguiente personaje del equipo;
+/// el último personaje ya no tiene apoyo.
 /// Vive solo en la escena Battle.
 /// </summary>
 public class BattleManager : MonoBehaviour
@@ -52,6 +52,8 @@ public class BattleManager : MonoBehaviour
         assistUsed = false;
         playerIndex = 0;
         enemyIndex = 0;
+        round = 1;
+        timer = 99f;
 
         // Si GameManager ya tiene party, úsala como equipo del jugador.
         if (GameManager.Instance != null && GameManager.Instance.currentParty.Count > 0)
@@ -107,6 +109,7 @@ public class BattleManager : MonoBehaviour
         // Ahora que existen los dos, se asignan como oponentes entre sí.
         currentP1.InitFighter(playerTeam[playerIndex], currentP2.transform, hasTeamSuper);
         currentP2.InitFighter(enemyTeam[enemyIndex], currentP1.transform, false);
+        ResetFighterPositions();
 
         Debug.Log($"Combate iniciado. Súper de Equipo disponible: {hasTeamSuper}");
 
@@ -125,6 +128,31 @@ public class BattleManager : MonoBehaviour
         // Entrada estilo KOF XV: "ROUND 1" y luego "¡PELEA!".
         // Nadie se mueve ni pega hasta que termina la entrada.
         StartCoroutine(IntroSequence());
+    }
+
+    // Cada pelea entre dos personajes empieza desde las posiciones
+    // iniciales: P1 a la izquierda mirando a la derecha y P2 a la
+    // derecha mirando a la izquierda, sin velocidad ni ataques viejos.
+    void ResetFighterPositions()
+    {
+        if (currentP1 != null && spawnP1 != null)
+            currentP1.ResetForNextRound(spawnP1.position, true);
+        if (currentP2 != null && spawnP2 != null)
+            currentP2.ResetForNextRound(spawnP2.position, false);
+    }
+
+    // El apoyo siempre es el siguiente en entrar. Si el personaje
+    // actual ya es el último del equipo, no hay compañero de apoyo.
+    public FighterData NextAssistData()
+    {
+        int nextIndex = playerIndex + 1;
+        if (nextIndex < 0 || nextIndex >= playerTeam.Count) return null;
+        return playerTeam[nextIndex];
+    }
+
+    public bool HasNextAssist()
+    {
+        return NextAssistData() != null;
     }
 
     // Entrada de cada round: el texto en pantalla y la pausa
@@ -329,7 +357,7 @@ public class BattleManager : MonoBehaviour
         {
             hud.UpdateFighter(currentP1, true);
             hud.UpdateFighter(currentP2, false);
-            hud.UpdateAssist(currentP1);
+            hud.UpdateAssist(currentP1, NextAssistData());
             hud.SetTeamSuperAvailable(hasTeamSuper && currentP1.superBars >= 3);
         }
 
@@ -395,8 +423,14 @@ public class BattleManager : MonoBehaviour
             currentP1 = SpawnFighter(playerTeam[playerIndex], spawnP1, true, currentP2.transform);
             currentP1.InitFighter(playerTeam[playerIndex], currentP2.transform, hasTeamSuper);
             currentP2.InitFighter(enemyTeam[enemyIndex], currentP1.transform, false, false);
+            ResetFighterPositions();
+            timer = 99f;
             Debug.Log($"Entra {playerTeam[playerIndex].displayName} por el jugador.");
-            if (hud != null) hud.SetMaxHealth(currentP1, true);
+            if (hud != null)
+            {
+                hud.SetMaxHealth(currentP1, true);
+                hud.SetTimer(timer);
+            }
             round++;
             if (hud != null) hud.SetRound(round);
             StartCoroutine(IntroSequence());
@@ -414,8 +448,14 @@ public class BattleManager : MonoBehaviour
             currentP2 = SpawnFighter(enemyTeam[enemyIndex], spawnP2, false, currentP1.transform);
             currentP2.InitFighter(enemyTeam[enemyIndex], currentP1.transform, false);
             currentP1.InitFighter(playerTeam[playerIndex], currentP2.transform, hasTeamSuper, false);
+            ResetFighterPositions();
+            timer = 99f;
             Debug.Log($"Entra {enemyTeam[enemyIndex].displayName} por el enemigo.");
-            if (hud != null) hud.SetMaxHealth(currentP2, false);
+            if (hud != null)
+            {
+                hud.SetMaxHealth(currentP2, false);
+                hud.SetTimer(timer);
+            }
             round++;
             if (hud != null) hud.SetRound(round);
             StartCoroutine(IntroSequence());
@@ -423,15 +463,24 @@ public class BattleManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Asistencia: llama a un compañero una vez por pelea.
-    /// El compañero entra, hace su ataque (animación "AssistAttack") y sale.
+    /// Asistencia: el compañero de apoyo siempre es el siguiente
+    /// personaje en entrar. Si el actual es el último, no hay apoyo
+    /// y no se gasta ninguna carga.
     /// </summary>
     public void CallAssist()
     {
         if (battleOver) return;
         if (currentP1 == null || playerTeam.Count < 2) return;
-        // Ya no es una sola por pelea: se gasta una carga, y se
-        // recargan pegando 6 veces al rival (barra azul).
+
+        FighterData assistData = NextAssistData();
+        if (assistData == null)
+        {
+            Debug.Log("Eres el último personaje: ya no tienes compañero de apoyo.");
+            return;
+        }
+
+        // Se gasta una carga, y se recargan pegando 6 veces al
+        // rival (barra azul).
         if (currentP1.assistCharges <= 0)
         {
             Debug.Log("Sin asistencias. Pega 6 veces al rival para cargar una (barra azul).");
@@ -439,21 +488,11 @@ public class BattleManager : MonoBehaviour
         }
 
         currentP1.assistCharges--;
-        StartCoroutine(AssistCoroutine());
+        StartCoroutine(AssistCoroutine(assistData));
     }
 
-    private IEnumerator AssistCoroutine()
+    private IEnumerator AssistCoroutine(FighterData assistData)
     {
-        // El siguiente compañero disponible de la party (que no sea el actual).
-        FighterData assistData = null;
-        foreach (var fighter in playerTeam)
-        {
-            if (fighter != null && fighter != playerTeam[playerIndex])
-            {
-                assistData = fighter;
-                break;
-            }
-        }
         if (assistData == null) yield break;
 
         FighterController assist = SpawnFighter(assistData, spawnP1, true, currentP2.transform);

@@ -12,7 +12,7 @@ En la ruleta de personajes, WASD mueve el cursor por la parrilla y Enter elige o
 
 1. Con WASD eliges quién pelea primero y confirmas con Enter.
 2. Repites para el segundo y el tercero.
-3. Las tarjetas se acomodan en el orden final y con **Enter** confirmas que estás de acuerdo.
+3. Las tarjetas se acomodan en el orden final. Con **WASD** te mueves entre **Cambiar orden**, **Estoy de acuerdo** y **Volver a elegir**, y con **Enter** eliges la opción marcada.
 
 En esa pantalla, Retroceso deshace el último puesto o permite cambiar el orden, y Escape vuelve a la elección de personajes. El mouse también puede tocar las tarjetas y los botones.
 
@@ -32,8 +32,10 @@ Jugador 1:
 - **I**: Advance Strike.
 - **K**: activar apoyo con 3 barras de súper.
 - **P**: poder / Súper de Equipo.
-- **L**: asistencia.
+- **L**: asistencia. El compañero de apoyo siempre es el siguiente personaje en entrar; si ya estás con el último personaje, no tienes apoyo.
 - **Escape**: pausa.
+
+Cuando termina una pelea entre dos personajes, el ganador y el siguiente rival regresan a sus posiciones iniciales antes del siguiente round.
 
 Jugador 2 es el bot en la pelea actual. El código conserva controles de flechas para un segundo jugador humano si se activa después.
 

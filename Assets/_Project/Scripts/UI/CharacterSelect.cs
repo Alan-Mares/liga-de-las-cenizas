@@ -50,6 +50,10 @@ public class CharacterSelect : MonoBehaviour
     private Phase phase = Phase.Selecting;
     private int cursorIndex;
     private int orderCursorIndex;
+    // Opciones de abajo al confirmar el orden, de izquierda a
+    // derecha: 0 Cambiar orden, 1 Estoy de acuerdo, 2 Volver a elegir.
+    private int confirmButtonIndex = 1;
+    private readonly List<Button> confirmButtons = new List<Button>();
 
     private GameObject orderPanel;
     private TMP_Text orderTitleText;
@@ -144,12 +148,42 @@ public class CharacterSelect : MonoBehaviour
 
     void UpdateConfirmOrderInput()
     {
-        if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
-            ConfirmOrderAndFight();
+        // Ya con el orden elegido, WASD se mueve entre las tres
+        // opciones de abajo y Enter activa la que esté marcada.
+        if (Input.GetKeyDown(KeyCode.A) || Input.GetKeyDown(KeyCode.W))
+            MoveConfirmButton(-1);
+        else if (Input.GetKeyDown(KeyCode.D) || Input.GetKeyDown(KeyCode.S))
+            MoveConfirmButton(1);
+        else if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
+            ActivateConfirmButton();
         else if (Input.GetKeyDown(KeyCode.Backspace))
             ChangeOrder();
         else if (Input.GetKeyDown(KeyCode.Escape))
             ReturnToSelection();
+    }
+
+    void MoveConfirmButton(int direction)
+    {
+        if (confirmButtons.Count == 0) return;
+
+        int next = confirmButtonIndex;
+        for (int i = 0; i < confirmButtons.Count; i++)
+        {
+            next = (next + direction + confirmButtons.Count) % confirmButtons.Count;
+            if (confirmButtons[next] != null && confirmButtons[next].interactable)
+                break;
+        }
+
+        confirmButtonIndex = next;
+        RefreshOrderUI();
+    }
+
+    void ActivateConfirmButton()
+    {
+        if (confirmButtonIndex < 0 || confirmButtonIndex >= confirmButtons.Count) return;
+        var button = confirmButtons[confirmButtonIndex];
+        if (button != null && button.interactable)
+            button.onClick.Invoke();
     }
 
     FighterData CurrentCursorFighter()
@@ -333,13 +367,31 @@ public class CharacterSelect : MonoBehaviour
             orderCards.Add(CreateOrderCard(i));
 
         agreeButton = CreateOverlayButton("ButtonAgreeOrder", "Estoy de acuerdo", 0f);
-        agreeButton.onClick.AddListener(ConfirmOrderAndFight);
+        agreeButton.onClick.AddListener(() =>
+        {
+            confirmButtonIndex = 1;
+            ConfirmOrderAndFight();
+        });
 
         changeOrderButton = CreateOverlayButton("ButtonChangeOrder", "Cambiar orden", -430f);
-        changeOrderButton.onClick.AddListener(ChangeOrder);
+        changeOrderButton.onClick.AddListener(() =>
+        {
+            confirmButtonIndex = 0;
+            ChangeOrder();
+        });
 
         backToSelectionButton = CreateOverlayButton("ButtonBackToSelection", "Volver a elegir", 430f);
-        backToSelectionButton.onClick.AddListener(ReturnToSelection);
+        backToSelectionButton.onClick.AddListener(() =>
+        {
+            confirmButtonIndex = 2;
+            ReturnToSelection();
+        });
+
+        // Orden visual de izquierda a derecha para WASD.
+        confirmButtons.Clear();
+        confirmButtons.Add(changeOrderButton);
+        confirmButtons.Add(agreeButton);
+        confirmButtons.Add(backToSelectionButton);
 
         orderPanel.SetActive(false);
     }
@@ -461,6 +513,11 @@ public class CharacterSelect : MonoBehaviour
         button.targetGraphic = image;
         ConfigureButton(button);
 
+        var outline = go.AddComponent<Outline>();
+        outline.effectColor = new Color(1f, 0.85f, 0.2f, 1f);
+        outline.effectDistance = new Vector2(5f, -5f);
+        outline.enabled = false;
+
         var labelText = CreateCardText(
             go.transform, "Text", label, 28,
             Vector2.zero, new Vector2(360f, 52f), Color.white);
@@ -556,6 +613,9 @@ public class CharacterSelect : MonoBehaviour
         if (orderedTeam.Count == 3)
         {
             phase = Phase.ConfirmOrder;
+            // Al llegar a confirmar, la opción marcada empieza en
+            // "Estoy de acuerdo"; con WASD se puede cambiar.
+            confirmButtonIndex = 1;
         }
         else
         {
@@ -603,7 +663,7 @@ public class CharacterSelect : MonoBehaviour
             orderTitleText.text = "¿ASÍ QUIERES QUE PELEEN?";
             orderInstructionText.text =
                 $"1º {orderedTeam[0].displayName}  ·  2º {orderedTeam[1].displayName}  ·  3º {orderedTeam[2].displayName}\n" +
-                "Enter: estoy de acuerdo   ·   Retroceso: cambiar orden   ·   Mouse también funciona";
+                "WASD: moverte entre las opciones de abajo   ·   Enter: elegir la marcada   ·   Mouse también funciona";
         }
         else
         {
@@ -649,6 +709,38 @@ public class CharacterSelect : MonoBehaviour
             changeOrderButton.interactable = orderedTeam.Count > 0;
         if (backToSelectionButton != null)
             backToSelectionButton.interactable = true;
+
+        RefreshConfirmButtons();
+    }
+
+    void RefreshConfirmButtons()
+    {
+        string[] labels = { "Cambiar orden", "Estoy de acuerdo", "Volver a elegir" };
+
+        for (int i = 0; i < confirmButtons.Count; i++)
+        {
+            var button = confirmButtons[i];
+            if (button == null) continue;
+
+            bool selected = phase == Phase.ConfirmOrder && i == confirmButtonIndex;
+            button.transform.localScale = Vector3.one * (selected ? 1.06f : 1f);
+
+            var colors = button.colors;
+            colors.normalColor = selected ? new Color(1f, 0.82f, 0.25f, 1f) : Color.white;
+            colors.highlightedColor = selected
+                ? new Color(1f, 0.9f, 0.45f, 1f)
+                : new Color(1f, 0.95f, 0.8f, 1f);
+            colors.selectedColor = colors.normalColor;
+            colors.pressedColor = new Color(1f, 0.7f, 0.15f, 1f);
+            button.colors = colors;
+
+            var outline = button.GetComponent<Outline>();
+            if (outline != null) outline.enabled = selected;
+
+            var label = button.GetComponentInChildren<TMP_Text>(true);
+            if (label != null && i < labels.Length)
+                label.text = selected ? "> " + labels[i] : labels[i];
+        }
     }
 
     void ConfirmOrderAndFight()

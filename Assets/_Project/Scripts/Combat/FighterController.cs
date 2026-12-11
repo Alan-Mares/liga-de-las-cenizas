@@ -151,6 +151,56 @@ public class FighterController : MonoBehaviour
         input = new FighterInput(isPlayerOne);
     }
 
+    // Al terminar una pelea entre dos personajes, el ganador y el
+    // siguiente rival vuelven a sus posiciones iniciales. Sin esto
+    // el ganador se quedaba donde terminó el KO anterior.
+    public void ResetForNextRound(Vector3 startPosition, bool faceRight)
+    {
+        transform.position = startPosition;
+        if (rb == null) rb = GetComponent<Rigidbody2D>();
+        if (rb != null)
+        {
+            rb.position = startPosition;
+            rb.linearVelocity = Vector2.zero;
+            rb.angularVelocity = 0f;
+            rb.WakeUp();
+        }
+
+        moveInput = 0f;
+        rawMoveInput = 0f;
+        hitstunTimer = 0f;
+        advanceStrikeActive = false;
+        advanceTimer = 0f;
+        isAttacking = false;
+        isKO = false;
+        jumpCount = 0;
+        squashY = 1f;
+        wasGrounded = true;
+        wasBlocking = false;
+        aiCooldown = 0.5f;
+        aiBlockTimer = 0f;
+        aiCrouch = false;
+        lastAnimSpeed = -1f;
+        lastAnimGrounded = false;
+        lastAnimCrouching = false;
+
+        facingRight = faceRight;
+        var scale = transform.localScale;
+        float scaleX = Mathf.Abs(scale.x) > 0.01f ? Mathf.Abs(scale.x) : 1f;
+        transform.localScale = new Vector3(faceRight ? scaleX : -scaleX, 1f, scale.z);
+        if (groundCheck != null)
+            groundCheck.localPosition = new Vector3(0f, -0.95f, 0f);
+
+        var hitbox = GetComponentInChildren<HitboxManager>(true);
+        if (hitbox != null) hitbox.DisableHitbox();
+
+        if (HasAnimator())
+        {
+            animator.Rebind();
+            animator.Update(0f);
+        }
+    }
+
     public void PlayKO()
     {
         isKO = true;
@@ -560,6 +610,18 @@ public class FighterController : MonoBehaviour
     // El poder (Súper de Equipo) ya no va en K, va en P.
     public void TryActivateAssist()
     {
+        // El último personaje no tiene compañero de apoyo, así que
+        // K no debe gastar las 3 barras en una carga inutilizable.
+        if (!useAI)
+        {
+            if (battleManager == null) battleManager = FindAnyObjectByType<BattleManager>();
+            if (battleManager != null && !battleManager.HasNextAssist())
+            {
+                Debug.Log("Eres el último personaje: ya no tienes compañero de apoyo.");
+                return;
+            }
+        }
+
         if (assistCharges >= 3)
         {
             Debug.Log("Ya tienes 3 asistencias guardadas.");

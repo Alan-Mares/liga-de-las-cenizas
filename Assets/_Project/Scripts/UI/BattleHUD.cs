@@ -29,6 +29,7 @@ public class BattleHUD : MonoBehaviour
     private int lastSuperP1 = -1;
     private int lastSuperP2 = -1;
     private int lastAssistCharges = -1;
+    private string lastAssistLabel;
     private int lastTimerSeconds = -1;
     private int lastRound = -1;
 
@@ -70,17 +71,29 @@ public class BattleHUD : MonoBehaviour
             ashBarP1.value = fighter.ashMeter / 100f;
     }
 
-    public void UpdateAssist(FighterController fighter)
+    public void UpdateAssist(FighterController fighter, FighterData nextAssist = null)
     {
         if (fighter == null) return;
-        // La barra azul es la de ceniza reutilizada: 6 golpes = 1 carga.
+
+        // El apoyo siempre es el siguiente en entrar. Si ya es el
+        // último personaje, no hay apoyo aunque queden cargas.
+        bool hasAssist = nextAssist != null;
         var bar = assistBarP1 != null ? assistBarP1 : ashBarP1;
         if (bar != null)
-            bar.value = fighter.assistMeter;
-        if (assistTextP1 != null && fighter.assistCharges != lastAssistCharges)
+            bar.value = hasAssist ? fighter.assistMeter : 0f;
+
+        string label = hasAssist
+            ? "Apoyo " + nextAssist.displayName + " " +
+              new string('●', fighter.assistCharges) +
+              new string('○', 3 - fighter.assistCharges)
+            : "Apoyo: ninguno (último)";
+
+        if (assistTextP1 != null &&
+            (fighter.assistCharges != lastAssistCharges || label != lastAssistLabel))
         {
-            assistTextP1.text = "Asistencia " + new string('●', fighter.assistCharges) + new string('○', 3 - fighter.assistCharges);
+            assistTextP1.text = label;
             lastAssistCharges = fighter.assistCharges;
+            lastAssistLabel = label;
         }
     }
 

@@ -48,7 +48,8 @@ public class HitboxManager : MonoBehaviour
     // Animation Event: se llama al terminar el frame activo
     public void DisableHitbox()
     {
-        attackHitbox.enabled = false;
+        if (attackHitbox == null) attackHitbox = GetComponent<Collider2D>();
+        if (attackHitbox != null) attackHitbox.enabled = false;
     }
 
     void OnTriggerEnter2D(Collider2D other)
