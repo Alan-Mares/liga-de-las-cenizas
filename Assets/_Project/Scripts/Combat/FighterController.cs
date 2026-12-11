@@ -489,7 +489,6 @@ public class FighterController : MonoBehaviour
         advanceStrikeActive = true;
         advanceTimer = 0.5f;
         if (HasAnimator() && HasTrigger("Block")) animator.SetTrigger("Block");
-        Debug.Log($"{data.displayName} usa Advance Strike.");
     }
 
     public bool SpendSuperMeter(float amount)
@@ -567,7 +566,6 @@ public class FighterController : MonoBehaviour
                     foe.rb.linearVelocity = new Vector2((foe.transform.position.x - transform.position.x > 0 ? 1f : -1f) * 8f, 6f);
             }
             AddSuperMeter(0.5f);
-            Debug.Log($"¡Advance Strike! {data.displayName} contraataca.");
             return;
         }
 
@@ -582,12 +580,10 @@ public class FighterController : MonoBehaviour
             if (isSpecial)
             {
                 currentHealth = Mathf.Max(0, currentHealth - 1);
-                Debug.Log($"{data.displayName} bloquea el especial, pero le roza 1 de vida. Vida: {currentHealth}");
                 if (currentHealth <= 0) PlayKO();
             }
             else
             {
-                Debug.Log($"{data.displayName} bloquea el golpe.");
             }
             AddSuperMeter(0.25f);
             return;
@@ -608,7 +604,6 @@ public class FighterController : MonoBehaviour
         hitstunTimer = strongHit ? 0.35f : 0.2f;
 
         if (HasAnimator() && HasTrigger("Hurt")) animator.SetTrigger("Hurt");
-        Debug.Log($"{data.displayName} recibe {finalDamage}. Vida: {currentHealth}");
 
         // Que el golpe SE SIENTA: empuje hacia atrás, pausa de
         // impacto (hitstop) y sacudida de cámara en golpes fuertes
@@ -647,7 +642,6 @@ public class FighterController : MonoBehaviour
         {
             assistMeter = 0f;
             assistCharges++;
-            Debug.Log($"{data.displayName} cargó una asistencia: {assistCharges}/3. Pulsa L para usarla.");
         }
     }
 
@@ -660,7 +654,6 @@ public class FighterController : MonoBehaviour
         {
             superMeter -= 1f;
             superBars++;
-            Debug.Log($"{data.displayName} barra de súper: {superBars}/3.");
         }
         superMeter = Mathf.Clamp(superMeter, 0f, 1f);
     }

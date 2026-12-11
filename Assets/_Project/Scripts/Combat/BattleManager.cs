@@ -34,6 +34,7 @@ public class BattleManager : MonoBehaviour
     private int round = 1;
     private bool introActive;
     private bool hitStopping;
+    private static Sprite assistPowerSprite;
 
     private int playerIndex;
     private int enemyIndex;
@@ -457,6 +458,10 @@ public class BattleManager : MonoBehaviour
         if (assist == null) yield break;
 
         assist.InitFighter(assistData, currentP2.transform, false);
+        // La asistencia solo entra, lanza su poder y se va: sin
+        // esto corría el mismo Update que un luchador normal
+        // (leyendo el mando de P1) y pesaba como otro peleador.
+        assist.enabled = false;
         Animator assistAnimator = assist.GetComponent<Animator>();
         if (assistAnimator != null) assistAnimator.SetTrigger("AssistAttack");
 
@@ -476,14 +481,19 @@ public class BattleManager : MonoBehaviour
         float dir = currentP2.transform.position.x > assist.transform.position.x ? 1f : -1f;
         go.transform.position = assist.transform.position + new Vector3(dir * 0.8f, 0.2f, 0f);
 
-        var tex = new Texture2D(16, 16);
-        var pixels = new Color[16 * 16];
-        for (int i = 0; i < pixels.Length; i++) pixels[i] = Color.white;
-        tex.SetPixels(pixels);
-        tex.Apply();
-        var sprite = Sprite.Create(tex, new Rect(0, 0, 16, 16), new Vector2(0.5f, 0.5f), 32f);
+        // Sprite blanco compartido: crear textura y sprite nuevos
+        // en cada asistencia dejaba basura en memoria.
+        if (assistPowerSprite == null)
+        {
+            var tex = new Texture2D(16, 16);
+            var pixels = new Color[16 * 16];
+            for (int i = 0; i < pixels.Length; i++) pixels[i] = Color.white;
+            tex.SetPixels(pixels);
+            tex.Apply();
+            assistPowerSprite = Sprite.Create(tex, new Rect(0, 0, 16, 16), new Vector2(0.5f, 0.5f), 32f);
+        }
         var sr = go.AddComponent<SpriteRenderer>();
-        sr.sprite = sprite;
+        sr.sprite = assistPowerSprite;
         // El poder de la asistencia es del elemento del que asiste:
         // agua azul, fuego naranja, oscuridad morada, etc. Si el
         // FighterData es de antes de los elementos (element vacío),
