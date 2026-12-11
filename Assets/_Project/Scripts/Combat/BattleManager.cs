@@ -397,6 +397,7 @@ public class BattleManager : MonoBehaviour
     private IEnumerator KOSequence(bool playerOneLost)
     {
         koInProgress = true;
+        FighterSounds.PlayKO();
         var loser = playerOneLost ? currentP1 : currentP2;
         var winner = playerOneLost ? currentP2 : currentP1;
         if (loser != null) loser.PlayKO();
@@ -503,6 +504,8 @@ public class BattleManager : MonoBehaviour
         // esto corría el mismo Update que un luchador normal
         // (leyendo el mando de P1) y pesaba como otro peleador.
         assist.enabled = false;
+        // Entra gritando, como en los juegos de pelea.
+        FighterSounds.PlayShout(assistData);
         Animator assistAnimator = assist.GetComponent<Animator>();
         if (assistAnimator != null) assistAnimator.SetTrigger("AssistAttack");
 
@@ -552,6 +555,9 @@ public class BattleManager : MonoBehaviour
         proj.attacker = assist.transform;
         proj.damage = 80;
         proj.speed = 12f;
+        proj.element = assistData.element;
+        // Sonido de su elemento al lanzar el poder.
+        FighterSounds.PlayElementPower(assistData.element);
         Debug.Log($"{assistData.displayName} lanza su poder.");
     }
 

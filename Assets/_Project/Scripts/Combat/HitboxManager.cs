@@ -11,6 +11,8 @@ public class HitboxManager : MonoBehaviour
     [SerializeField] private int currentDamage = 10;
 
     private HashSet<FighterController> alreadyHit = new HashSet<FighterController>();
+    // Para el sonido: la patada suena más grave y pesada que el puño.
+    private bool currentIsKick;
 
     void Awake()
     {
@@ -25,6 +27,7 @@ public class HitboxManager : MonoBehaviour
     // fijos y con el Aguante del rival quedaban solo 3 por golpe.
     public void EnableHitbox()
     {
+        currentIsKick = false;
         if (owner != null && owner.data != null)
             currentDamage = 20 + owner.data.fuerza * 4;
         ActivateHitbox();
@@ -33,9 +36,10 @@ public class HitboxManager : MonoBehaviour
     // Ataques con daño propio, como la patada. No debe llamar a
     // EnableHitbox() porque ese recalcula el daño del puño y
     // borraba el daño mayor que se acababa de asignar.
-    public void EnableHitbox(int damage)
+    public void EnableHitbox(int damage, bool isKick = false)
     {
         currentDamage = damage;
+        currentIsKick = isKick;
         ActivateHitbox();
     }
 
@@ -62,7 +66,18 @@ public class HitboxManager : MonoBehaviour
         if (alreadyHit.Contains(target)) return;
 
         alreadyHit.Add(target);
-        target.TakeDamage(currentDamage, owner.transform);
+        var result = target.TakeDamage(currentDamage, owner.transform);
+        // Sonido del golpe solo si conectó: puño seco, patada grave;
+        // si lo cubrió, suena el bloqueo.
+        if (result == FighterController.HitResult.Hit)
+        {
+            if (currentIsKick) FighterSounds.PlayKickHit();
+            else FighterSounds.PlayPunchHit();
+        }
+        else if (result == FighterController.HitResult.Blocked)
+        {
+            FighterSounds.PlayBlock();
+        }
         owner.AddSuperMeter(0.5f);
         owner.AddAssistHit();
     }

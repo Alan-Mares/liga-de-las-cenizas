@@ -10,6 +10,8 @@ public class AssistProjectile : MonoBehaviour
     public Transform attacker;
     public int damage = 80;
     public float speed = 12f;
+    // Elemento de quien lo lanzó, para el sonido al impactar.
+    public string element;
 
     private float life = 2f;
 
@@ -28,7 +30,11 @@ public class AssistProjectile : MonoBehaviour
         if (Mathf.Abs(target.transform.position.x - transform.position.x) < 0.6f &&
             Mathf.Abs(target.transform.position.y - transform.position.y) < 1.5f)
         {
-            target.TakeDamage(damage, attacker, true);
+            var result = target.TakeDamage(damage, attacker, true);
+            if (result == FighterController.HitResult.Hit)
+                FighterSounds.PlayElementPower(element, 0.55f, 0.9f);
+            else if (result == FighterController.HitResult.Blocked)
+                FighterSounds.PlayBlock();
             Destroy(gameObject);
         }
     }

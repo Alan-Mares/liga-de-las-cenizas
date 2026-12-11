@@ -6,6 +6,15 @@ using UnityEngine;
 [RequireComponent(typeof(Animator))]
 public class FighterController : MonoBehaviour
 {
+    // Cómo terminó un golpe, para elegir el sonido correcto.
+    public enum HitResult
+    {
+        None,     // ya estaba KO, no pasó nada
+        Hit,      // conectó
+        Blocked,  // lo cubrió sosteniendo hacia atrás
+        Absorbed  // lo absorbió el Advance Strike y contraatacó
+    }
+
     [Header("Referencias")]
     [SerializeField] private Rigidbody2D rb;
     [SerializeField] private Animator animator;
@@ -541,10 +550,10 @@ public class FighterController : MonoBehaviour
         else if (HasAnimator() && HasTrigger("LightAttack")) animator.SetTrigger("LightAttack");
         // El ataque hace daño aunque no haya animación: se enciende
         // la hitbox y se apaga. Sin esto, J no hacía nada.
-        StartCoroutine(AttackCoroutine(damage, duration, hitboxPos));
+        StartCoroutine(AttackCoroutine(damage, duration, hitboxPos, trigger == "Kick"));
     }
 
-    IEnumerator AttackCoroutine(int damage, float duration, Vector3 hitboxPos)
+    IEnumerator AttackCoroutine(int damage, float duration, Vector3 hitboxPos, bool isKick)
     {
         var hitboxGO = GetComponentInChildren<HitboxManager>();
         if (hitboxGO != null)
@@ -552,7 +561,7 @@ public class FighterController : MonoBehaviour
             hitboxGO.transform.localPosition = hitboxPos;
             var col = hitboxGO.GetComponent<BoxCollider2D>();
             if (col != null) col.size = new Vector2(1.4f, 0.8f);
-            hitboxGO.EnableHitbox(damage);
+            hitboxGO.EnableHitbox(damage, isKick);
         }
         yield return new WaitForSeconds(duration);
         if (hitboxGO != null) hitboxGO.DisableHitbox();
@@ -652,6 +661,9 @@ public class FighterController : MonoBehaviour
 
         superBars = 0;
         superMeter = 0f;
+        // Grito y sonido de su elemento al lanzar el poder.
+        FighterSounds.PlayShout(data, 0.7f);
+        FighterSounds.PlayElementPower(data != null ? data.element : null);
         if (HasAnimator() && HasTrigger("TeamSuper")) animator.SetTrigger("TeamSuper");
         // El súper congela el juego un instante antes de salir,
         // como en KOF, y es un especial (roza 1 de vida si se bloquea).
@@ -659,15 +671,16 @@ public class FighterController : MonoBehaviour
         if (bm != null) bm.HitStop(0.3f);
         // El súper sí hace daño visible al rival.
         var foe = opponent != null ? opponent.GetComponent<FighterController>() : null;
-        if (foe != null) foe.TakeDamage(200, transform, true);
+        if (foe != null && foe.TakeDamage(200, transform, true) == HitResult.Blocked)
+            FighterSounds.PlayBlock();
         Debug.Log($"{data.displayName} activa Súper de Equipo");
         Debug.Log($"{data.displayName} activa Súper de Equipo");
     }
 
-    public void TakeDamage(int damage, Transform attacker, bool isSpecial = false)
+    public HitResult TakeDamage(int damage, Transform attacker, bool isSpecial = false)
     {
         // Ya noqueado: no sigue bajando la vida bajo cero.
-        if (isKO || currentHealth <= 0) return;
+        if (isKO || currentHealth <= 0) return HitResult.None;
 
         // Advance Strike: absorbe el golpe sin daño y contraataca
         // derribando al rival, recuperando la media barra.
@@ -677,12 +690,14 @@ public class FighterController : MonoBehaviour
             var foe = attacker != null ? attacker.GetComponent<FighterController>() : null;
             if (foe != null)
             {
-                foe.TakeDamage(120, transform);
+                var counterResult = foe.TakeDamage(120, transform);
+                if (counterResult == HitResult.Hit) FighterSounds.PlayKickHit();
+                else if (counterResult == HitResult.Blocked) FighterSounds.PlayBlock();
                 if (foe.rb != null)
                     foe.rb.linearVelocity = new Vector2((foe.transform.position.x - transform.position.x > 0 ? 1f : -1f) * 8f, 6f);
             }
             AddSuperMeter(0.5f);
-            return;
+            return HitResult.Absorbed;
         }
 
         // Bloqueo: si se sostiene hacia atrás (alejándose del
@@ -702,7 +717,7 @@ public class FighterController : MonoBehaviour
             {
             }
             AddSuperMeter(0.25f);
-            return;
+            return HitResult.Blocked;
         }
 
         // Aguante reduce un poco el daño
@@ -742,6 +757,7 @@ public class FighterController : MonoBehaviour
             PlayKO();
             // BattleManager detecta esto y cambia al siguiente personaje del equipo
         }
+        return HitResult.Hit;
     }
 
     public void AddAssistHit()

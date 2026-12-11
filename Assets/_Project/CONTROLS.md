@@ -48,6 +48,16 @@ Cuando termina una pelea entre dos personajes, el ganador y el siguiente rival r
 
 Jugador 2 es el bot en la pelea actual. El código conserva controles de flechas para un segundo jugador humano si se activa después.
 
+## Sonido y música
+
+Todo el sonido se genera por código, sin archivos de audio:
+
+- **Puño que conecta**: golpe seco y corto. **Patada que conecta**: golpe más grave, pesado y largo. Si el golpe se cubre, suena el bloqueo, y al caer alguien suena el K.O.
+- **Poder según el elemento**: al lanzar el poder del apoyo (L) o el Súper (P) suena su elemento: el fuego crepita, el magma burbujea, el agua salpica, la luz y la luna tintinean, la oscuridad baja grave, el trueno truena, el hielo cristaliza, la tierra y la roca retumban, el acero suena metálico, la naturaleza y la planta suenan a hojas, la bestia gruñe y la ceniza sopla.
+- **Grito del apoyo**: el compañero entra gritando, con un tono distinto según el personaje (los grandotes más grave, ellas más agudo). También se grita al lanzar el Súper.
+- **Cinco músicas en bucle**: una tranquila para el menú (y la pantalla de derrota), una tensa para la ruleta y el orden de pelea, y tres de batalla que suben de intensidad según la tercia del ciclo: rock en las primeras, tema rápido en las de en medio y tema épico en las últimas. Cambian solas con fundido y bajan de volumen en pausa.
+- **M**: silencia o reactiva todo el sonido.
+
 ## Mando
 
 Funciona con mando de Xbox, PlayStation y Switch Pro, por cable o Bluetooth, sin paquete Input System. Usa el Input legacy de Unity, que ya viene incluido. Conecta el mando antes de pulsar Play.
@@ -72,3 +82,5 @@ Funciona con mando de Xbox, PlayStation y Switch Pro, por cable o Bluetooth, sin
 - `Assets/_Project/Scripts/UI/PauseMenu.cs`: WASD + Enter en la pausa, con mouse activo.
 - `Assets/_Project/Scripts/Combat/FighterInput.cs`: lee teclado o mando.
 - `Assets/_Project/Scripts/Combat/FighterController.cs`: movimiento, ataques y bloqueo de pie o agachado.
+- `Assets/_Project/Scripts/Core/FighterSounds.cs`: efectos de sonido sintetizados (puño, patada, bloqueo, K.O., poder por elemento y grito del apoyo).
+- `Assets/_Project/Scripts/Core/FighterMusic.cs`: las cinco músicas sintetizadas en bucle y su cambio por escena.
