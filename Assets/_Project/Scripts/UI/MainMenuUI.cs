@@ -1,24 +1,20 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-// Botones del menú principal. Escena MainMenu.
+// Botones del menú principal y de la pantalla de resultados.
+// El juego es solo peleas: Jugar pasa por la pantalla de carga
+// y va directo a la ruleta de personajes.
 public class MainMenuUI : MonoBehaviour
 {
-    public void OnNewGame()
+    public void OnPlay()
     {
-        // Borra el guardado anterior y empieza en Intro_01
-        GameManager.Instance.NewGame();
-        SceneManager.LoadScene("Dialogue");
-        // No se llama a StartNode aquí: DialogueUI.Start() muestra
-        // el nodo actual (Intro_01) al entrar a la escena. Llamarlo
-        // justo después de LoadScene fallaba porque DialogueUI aún
-        // no estaba listo ("No hay DialogueUI en la escena").
+        LoadingUI.targetScene = "CharacterSelect";
+        SceneManager.LoadScene("Loading");
     }
 
-    public void OnContinue()
+    public void OnBackToMenu()
     {
-        GameManager.Instance.LoadGame();
-        SceneManager.LoadScene("WorldMap");
+        SceneManager.LoadScene("MainMenu");
     }
 
     public void OnQuit()

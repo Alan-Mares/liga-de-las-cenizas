@@ -214,18 +214,9 @@ public class BattleManager : MonoBehaviour
     /// </summary>
     public bool CheckTeamSuper()
     {
-        // En Battle directa o sin partida cargada, Kael+Mira en el
-        // equipo basta para probar el súper. En historia con party,
-        // además pide el perk de vínculo nivel 3.
-        bool hasKael = playerTeam.Exists(f => f != null && f.fighterId == "Kael");
-        bool hasMira = playerTeam.Exists(f => f != null && f.fighterId == "Mira");
-        if (GameManager.Instance == null) return hasKael && hasMira;
-        if (GameManager.Instance.currentParty.Count == 0) return hasKael && hasMira;
-
-        bool hasBond = GameManager.Instance.HasPerk(TeamSuperPerkId);
-        hasKael = GameManager.Instance.PartyContains("Kael");
-        hasMira = GameManager.Instance.PartyContains("Mira");
-        return hasKael && hasMira && hasBond;
+        // Ya no hay historia ni vínculos que desbloquear: el súper
+        // está disponible para cualquier equipo con 3 barras llenas.
+        return true;
     }
 
     public FighterController SpawnFighter(FighterData data, Transform spawnPoint, bool isPlayerOne, Transform opponentTransform)

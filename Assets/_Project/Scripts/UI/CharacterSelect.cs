@@ -32,7 +32,7 @@ public class CharacterSelect : MonoBehaviour
             CreateFighterButton(fighter);
 
         if (fightButton != null) fightButton.onClick.AddListener(OnFight);
-        if (backButton != null) backButton.onClick.AddListener(() => SceneManager.LoadScene("WorldMap"));
+        if (backButton != null) backButton.onClick.AddListener(() => SceneManager.LoadScene("MainMenu"));
         UpdateUI(null);
     }
 

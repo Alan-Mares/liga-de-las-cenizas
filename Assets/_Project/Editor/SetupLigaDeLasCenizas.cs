@@ -125,59 +125,8 @@ public static class SetupLigaDeLasCenizas
             EditorUtility.SetDirty(f);
         }
 
-        // ---------- 2. PerkData ----------
-        CreatePerk("Vinculo_Kael_Mira_Nivel1",
-            "Vínculo Kael y Mira - Nivel 1",
-            "Kael y Mira compartieron la hoguera y confían el uno en el otro.");
-        CreatePerk("Vinculo_Kael_Mira_Nivel3",
-            "Vínculo Kael y Mira - Nivel 3",
-            "Su confianza es total. Desbloquea el Súper Especial de Equipo cuando Kael y Mira están en el equipo y hay 3 barras de súper.");
-        CreatePerk("Vinculo_Mira_Ren_Nivel1",
-            "Vínculo Mira y Ren - Nivel 1",
-            "Mira y Ren entrenaron juntos al amanecer y confían el uno en el otro.");
-        CreatePerk("Vinculo_Kael_Ren_Nivel1",
-            "Vínculo Kael y Ren - Nivel 1",
-            "Kael y Ren forjaron su camaradería en el callejón.");
-
-        // ---------- 3. StoryNode ----------
-        // Grafo de la historia (todos los nodos son alcanzables):
-        // Intro_01 -> Intro_02 -> Decision_Rival -> Vinculo_Kael_Mira / Vinculo_Mira_Ren
-        //                      \-> Vinculo_Kael_Ren
-        // Los tres vínculos llevan a Jefe_Final.
-        StoryNode intro01 = CreateNode("Intro_01", "Narrador", null,
-            "La arena los esperaba. La ceniza también. Kael, Mira y Ren cruzan las puertas por primera vez, con el rugido del público encima y el polvo flotando en el aire.",
-            Choice("Entrar en la arena", "Intro_02"));
-
-        StoryNode intro02 = CreateNode("Intro_02", "Kael",
-            "Assets/_Project/Portraits/kael_neutral.png",
-            "Tres luchadores, un equipo. Si caigo yo, entra Mira. Si cae Mira, entra Ren. Así se gana la Liga de las Cenizas.",
-            Choice("Ir a la arena", "Decision_Rival", "Llego_A_La_Arena"),
-            Choice("Buscar a Ren en el callejón", "Vinculo_Kael_Ren"));
-
-        StoryNode decision = CreateNode("Decision_Rival", "Mira",
-            "Assets/_Project/Portraits/mira_neutral.png",
-            "El rival está herido en el suelo de la arena. No puede seguir. La multitud grita, pero la decisión es nuestra.",
-            Choice("Perdonar al rival", "Vinculo_Kael_Mira", "Perdono_A_Rival"),
-            Choice("Rematar al rival", "Vinculo_Mira_Ren", "Remato_A_Rival"));
-
-        StoryNode vinculoKM = CreateNode("Vinculo_Kael_Mira", "Kael",
-            "Assets/_Project/Portraits/kael_neutral.png",
-            "De noche, sentados en el borde de la arena, Kael y Mira comparten una manta junto a la hoguera. Hablan de lo que dejaron atrás.",
-            Choice("Descansar junto a la hoguera", "Jefe_Final", "", "Vinculo_Kael_Mira_Nivel1"),
-            Choice("Jurarse luchar juntos hasta el final", "Jefe_Final", "", "Vinculo_Kael_Mira_Nivel3"));
-
-        StoryNode vinculoMR = CreateNode("Vinculo_Mira_Ren", "Mira",
-            "Assets/_Project/Portraits/mira_alegre.png",
-            "Al amanecer, Mira ataca y Ren bloquea con su guantelete. Entrenan juntos, sonriendo, porque confían el uno en el otro.",
-            Choice("Entrenar juntos", "Jefe_Final", "", "Vinculo_Mira_Ren_Nivel1"));
-
-        StoryNode vinculoKR = CreateNode("Vinculo_Kael_Ren", "Ren",
-            "Assets/_Project/Portraits/ren_alegre.png",
-            "Apoyados contra una pared del callejón, Kael y Ren comparten una bebida. Sin arena y sin público: solo camaradería.",
-            Choice("Compartir una bebida", "Jefe_Final", "", "Vinculo_Kael_Ren_Nivel1"));
-
-        StoryNode jefe = CreateNode("Jefe_Final", "Narrador", null,
-            "La arena destruida tiembla. Una figura envuelta en llamas negras y ceniza se alza en el centro. Los tres héroes se ponen de pie, juntos, una última vez.");
+        // Ya no hay RPG: sin historia, sin mapa y sin vínculos.
+        // El juego es solo peleas: menú, carga, ruleta y batalla.
 
         AssetDatabase.SaveAssets();
 
@@ -188,7 +137,6 @@ public static class SetupLigaDeLasCenizas
         // ---------- 4. Prefabs ----------
         // Cada luchador usa su propia hoja idle y su propio
         // AnimatorController (los 17 nuevos ya tienen arte propio).
-        Button choiceButton = CreateChoiceButtonPrefab();
         CreateFighterPrefab(kael, KaelIdle);
         CreateFighterPrefab(mira, MiraIdle);
         CreateFighterPrefab(ren, RenIdle);
@@ -208,25 +156,17 @@ public static class SetupLigaDeLasCenizas
         kael = AssetDatabase.LoadAssetAtPath<FighterData>(FightersPath + "/Kael.asset") ?? kael;
         mira = AssetDatabase.LoadAssetAtPath<FighterData>(FightersPath + "/Mira.asset") ?? mira;
         ren = AssetDatabase.LoadAssetAtPath<FighterData>(FightersPath + "/Ren.asset") ?? ren;
-        // Lo mismo con los StoryNode: si se usan las referencias en
-        // memoria, llegan destruidas a BuildBootstrap y allNodes queda
-        // vacío (0 nodos cargados en Play). Se recargan desde disco.
-        intro01 = AssetDatabase.LoadAssetAtPath<StoryNode>(NodesPath + "/Intro_01.asset") ?? intro01;
-        intro02 = AssetDatabase.LoadAssetAtPath<StoryNode>(NodesPath + "/Intro_02.asset") ?? intro02;
-        decision = AssetDatabase.LoadAssetAtPath<StoryNode>(NodesPath + "/Decision_Rival.asset") ?? decision;
-        vinculoKM = AssetDatabase.LoadAssetAtPath<StoryNode>(NodesPath + "/Vinculo_Kael_Mira.asset") ?? vinculoKM;
-        vinculoMR = AssetDatabase.LoadAssetAtPath<StoryNode>(NodesPath + "/Vinculo_Mira_Ren.asset") ?? vinculoMR;
-        vinculoKR = AssetDatabase.LoadAssetAtPath<StoryNode>(NodesPath + "/Vinculo_Kael_Ren.asset") ?? vinculoKR;
-        jefe = AssetDatabase.LoadAssetAtPath<StoryNode>(NodesPath + "/Jefe_Final.asset") ?? jefe;
         Debug.Log("[Setup Liga] Prefabs listos, creando escenas...");
         List<FighterData> party = new List<FighterData> { kael, mira, ren };
-        List<StoryNode> nodes = new List<StoryNode>
-            { intro01, intro02, decision, vinculoKM, vinculoMR, vinculoKR, jefe };
 
-        BuildBootstrap(party, nodes);
+        // Solo peleas: menú, pantalla de carga, ruleta, batalla y
+        // resultados. Las escenas del RPG (mapa y diálogos) se
+        // borran del proyecto si todavía existen de corridas viejas.
+        DeleteSceneIfExists("WorldMap");
+        DeleteSceneIfExists("Dialogue");
+        BuildBootstrap(party);
         BuildMainMenu();
-        BuildWorldMap();
-        BuildDialogue(choiceButton);
+        BuildLoading();
         BuildCharacterSelect();
         BuildBattle(kael, mira, ren);
         BuildResults();
@@ -236,8 +176,7 @@ public static class SetupLigaDeLasCenizas
         {
             new EditorBuildSettingsScene(ScenesPath + "/Bootstrap.unity", true),
             new EditorBuildSettingsScene(ScenesPath + "/MainMenu.unity", true),
-            new EditorBuildSettingsScene(ScenesPath + "/WorldMap.unity", true),
-            new EditorBuildSettingsScene(ScenesPath + "/Dialogue.unity", true),
+            new EditorBuildSettingsScene(ScenesPath + "/Loading.unity", true),
             new EditorBuildSettingsScene(ScenesPath + "/CharacterSelect.unity", true),
             new EditorBuildSettingsScene(ScenesPath + "/Battle.unity", true),
             new EditorBuildSettingsScene(ScenesPath + "/Results.unity", true),
@@ -249,9 +188,10 @@ public static class SetupLigaDeLasCenizas
         // Dejar abierta la escena inicial.
         EditorSceneManager.OpenScene(ScenesPath + "/Bootstrap.unity");
 
-        Debug.Log("[Setup Liga] Setup completo: 20 FighterData, 4 PerkData, 7 StoryNode, " +
-            "20 prefabs de luchador, 1 prefab de botón de diálogo y 7 escenas en Build Settings. " +
-            "Pulsa Play desde Bootstrap. Lee Assets/_Project/SETUP.md para los pasos a mano.");
+        Debug.Log("[Setup Liga] Setup completo: 20 FighterData, " +
+            "20 prefabs de luchador y 6 escenas en Build Settings " +
+            "(menú, carga, ruleta, batalla y resultados). " +
+            "Pulsa Play desde Bootstrap.");
     }
 
     // ================================================================
@@ -450,24 +390,21 @@ public static class SetupLigaDeLasCenizas
     // ================================================================
     // Escenas
     // ================================================================
-    static void BuildBootstrap(List<FighterData> party, List<StoryNode> nodes)
+    static void BuildBootstrap(List<FighterData> party)
     {
         DeleteSceneIfExists("Bootstrap");
         Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
         GameObject managers = new GameObject("Managers");
         GameManager gm = managers.AddComponent<GameManager>();
-        StoryManager sm = managers.AddComponent<StoryManager>();
         // Carga MainMenu al arrancar, si no Bootstrap se queda vacío.
         managers.AddComponent<BootstrapLoader>();
         // No se añade AudioManager: no existe en el proyecto.
         // SaveSystem es una clase estática y no necesita componente.
 
-        // allFighters y allNodes son privados con [SerializeField].
+        // allFighters es privado con [SerializeField].
         SerializedObject gmSO = new SerializedObject(gm);
         SetSerializedObjectList(gmSO, "allFighters", party.ConvertAll(f => (Object)f));
-        SerializedObject smSO = new SerializedObject(sm);
-        SetSerializedObjectList(smSO, "allNodes", nodes.ConvertAll(n => (Object)n));
 
         CreateCamera();
         EditorSceneManager.MarkSceneDirty(scene);
@@ -488,33 +425,64 @@ public static class SetupLigaDeLasCenizas
             new Vector2(0f, 1f), new Vector2(1f, 1f),
             new Vector2(0f, -100f), new Vector2(1400f, 90f));
         CreateText(canvas.transform, "Subtitle",
-            "Fighting 2D por equipos - Historia con decisiones", 24,
+            "Fighting 2D por equipos de 3", 24,
             new Vector2(0f, 1f), new Vector2(1f, 1f),
             new Vector2(0f, -160f), new Vector2(1000f, 40f));
 
         GameObject uiGO = new GameObject("MainMenuUI");
         MainMenuUI menuUI = uiGO.AddComponent<MainMenuUI>();
 
-        Button btnNew = CreateButton(canvas.transform, "ButtonNewGame", "Nueva partida",
+        // Solo peleas: Jugar pasa por la pantalla de carga y va
+        // directo a la ruleta de personajes.
+        Button btnPlay = CreateButton(canvas.transform, "ButtonPlay", "Jugar",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, 30f), new Vector2(340f, 64f));
-        UnityEventTools.AddPersistentListener(btnNew.onClick, menuUI.OnNewGame);
-        EditorUtility.SetDirty(btnNew.gameObject);
-
-        Button btnContinue = CreateButton(canvas.transform, "ButtonContinue", "Continuar",
-            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, -50f), new Vector2(340f, 64f));
-        UnityEventTools.AddPersistentListener(btnContinue.onClick, menuUI.OnContinue);
-        EditorUtility.SetDirty(btnContinue.gameObject);
+            new Vector2(0f, -10f), new Vector2(340f, 64f));
+        UnityEventTools.AddPersistentListener(btnPlay.onClick, menuUI.OnPlay);
+        EditorUtility.SetDirty(btnPlay.gameObject);
 
         Button btnQuit = CreateButton(canvas.transform, "ButtonQuit", "Salir",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, -130f), new Vector2(340f, 64f));
+            new Vector2(0f, -100f), new Vector2(340f, 64f));
         UnityEventTools.AddPersistentListener(btnQuit.onClick, menuUI.OnQuit);
         EditorUtility.SetDirty(btnQuit.gameObject);
 
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene, ScenesPath + "/MainMenu.unity");
+    }
+
+    // Pantalla de carga entre el menú y la ruleta de personajes.
+    static void BuildLoading()
+    {
+        DeleteSceneIfExists("Loading");
+        Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+        CreateCamera();
+        Canvas canvas = CreateCanvas("Canvas");
+        CreateEventSystem();
+        CreateFullscreenImage(canvas.transform, "Background",
+            "Assets/_Project/Backgrounds/bg_mainmenu.png");
+        CreateText(canvas.transform, "Title", "LIGA DE LAS CENIZAS", 56,
+            new Vector2(0f, 1f), new Vector2(1f, 1f),
+            new Vector2(0f, -100f), new Vector2(1200f, 80f));
+        TextMeshProUGUI loadingText = CreateText(canvas.transform, "LoadingText", "CARGANDO...", 36,
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(0f, 40f), new Vector2(800f, 50f));
+        Slider progressBar = CreateSlider(canvas.transform, "ProgressBar",
+            "Assets/_Project/UI/ui_healthbar_bg.png",
+            "Assets/_Project/UI/ui_healthbar_fill.png",
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(0f, -40f), new Vector2(700f, 28f),
+            0f, 1f, 0f);
+
+        GameObject loadingGO = new GameObject("LoadingUI");
+        LoadingUI loadingUI = loadingGO.AddComponent<LoadingUI>();
+        SerializedObject loadingSO = new SerializedObject(loadingUI);
+        loadingSO.FindProperty("progressBar").objectReferenceValue = progressBar;
+        loadingSO.FindProperty("loadingText").objectReferenceValue = loadingText;
+        loadingSO.ApplyModifiedProperties();
+
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene, ScenesPath + "/Loading.unity");
     }
 
     static void BuildWorldMap()
@@ -835,19 +803,24 @@ public static class SetupLigaDeLasCenizas
             new Vector2(0f, 1f), new Vector2(1f, 1f),
             new Vector2(0f, -120f), new Vector2(800f, 80f));
         CreateText(canvas.transform, "ResultText",
-            "Fin del combate. Vuelve al mapa para seguir la historia.", 24,
+            "Fin del combate.", 24,
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, 40f), new Vector2(1000f, 40f));
+            new Vector2(0f, 60f), new Vector2(1000f, 40f));
 
-        // Reutiliza MainMenuUI.OnContinue (sin parámetros): carga el
-        // guardado y vuelve a WorldMap.
+        // Solo peleas: otra vez a la ruleta (con pantalla de carga)
+        // o de vuelta al menú.
         GameObject resultsGO = new GameObject("ResultsUI");
         MainMenuUI menuUI = resultsGO.AddComponent<MainMenuUI>();
-        Button btnBack = CreateButton(canvas.transform, "ButtonBackToMap", "Volver al mapa",
+        Button btnAgain = CreateButton(canvas.transform, "ButtonPlayAgain", "Jugar otra vez",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-            new Vector2(0f, -60f), new Vector2(320f, 64f));
-        UnityEventTools.AddPersistentListener(btnBack.onClick, menuUI.OnContinue);
-        EditorUtility.SetDirty(btnBack.gameObject);
+            new Vector2(0f, -30f), new Vector2(340f, 64f));
+        UnityEventTools.AddPersistentListener(btnAgain.onClick, menuUI.OnPlay);
+        EditorUtility.SetDirty(btnAgain.gameObject);
+        Button btnMenu = CreateButton(canvas.transform, "ButtonBackToMenu", "Menú",
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            new Vector2(0f, -120f), new Vector2(340f, 64f));
+        UnityEventTools.AddPersistentListener(btnMenu.onClick, menuUI.OnBackToMenu);
+        EditorUtility.SetDirty(btnMenu.gameObject);
 
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene, ScenesPath + "/Results.unity");
