@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 [RequireComponent(typeof(Rigidbody2D))]
@@ -57,6 +58,24 @@ public class FighterController : MonoBehaviour
     private float aiCooldown;
     private float aiBlockTimer;
     private bool aiCrouch;
+    // Cachés para no buscar objetos ni crear arreglos cada frame:
+    // en una laptop modesta eso se nota como lentitud.
+    private BattleManager battleManager;
+    private FighterController foeCache;
+    private Transform foeTransformCache;
+    private HashSet<string> triggerNames;
+    private readonly Collider2D[] groundHits = new Collider2D[8];
+
+    FighterController Foe()
+    {
+        if (opponent == null) return null;
+        if (foeTransformCache != opponent)
+        {
+            foeTransformCache = opponent;
+            foeCache = opponent.GetComponent<FighterController>();
+        }
+        return foeCache;
+    }
 
     bool HasAnimator()
     {
@@ -65,11 +84,15 @@ public class FighterController : MonoBehaviour
 
     bool HasTrigger(string name)
     {
-        if (animator == null) return false;
-        foreach (var p in animator.parameters)
-            if (p.name == name && p.type == AnimatorControllerParameterType.Trigger)
-                return true;
-        return false;
+        if (animator == null || animator.runtimeAnimatorController == null) return false;
+        if (triggerNames == null)
+        {
+            triggerNames = new HashSet<string>();
+            foreach (var p in animator.parameters)
+                if (p.type == AnimatorControllerParameterType.Trigger)
+                    triggerNames.Add(p.name);
+        }
+        return triggerNames.Contains(name);
     }
 
     void Awake()
@@ -139,8 +162,8 @@ public class FighterController : MonoBehaviour
     {
         if (isKO) return;
         // Cuando la pelea terminó, nadie se mueve ni pega más.
-        var bm = FindAnyObjectByType<BattleManager>();
-        if (bm != null && bm.battleOver) return;
+        if (battleManager == null) battleManager = FindAnyObjectByType<BattleManager>();
+        if (battleManager != null && battleManager.battleOver) return;
 
         if (advanceStrikeActive)
         {
@@ -170,9 +193,10 @@ public class FighterController : MonoBehaviour
         // se reseteaba cada frame (saltos infinitos). Ahora se
         // ignoran los colliders propios y de los hijos.
         isGrounded = false;
-        var hits = Physics2D.OverlapCircleAll(groundCheck.position, groundCheckRadius, groundLayer);
-        foreach (var hit in hits)
+        int hitCount = Physics2D.OverlapCircleNonAlloc(groundCheck.position, groundCheckRadius, groundHits, groundLayer);
+        for (int i = 0; i < hitCount; i++)
         {
+            var hit = groundHits[i];
             if (hit == null) continue;
             if (hit.transform == transform || hit.transform.IsChildOf(transform)) continue;
             isGrounded = true;
@@ -192,7 +216,7 @@ public class FighterController : MonoBehaviour
 
         // Bloqueo: si el rival está pegando y se sostiene hacia
         // atrás, se ve la pose de bloqueo.
-        var foe = opponent != null ? opponent.GetComponent<FighterController>() : null;
+        var foe = Foe();
         bool holdingBack = isGrounded && ((facingRight && moveInput < 0f) || (!facingRight && moveInput > 0f));
         if (holdingBack && foe != null && foe.IsAttacking && HasAnimator() && HasTrigger("Block"))
             animator.SetTrigger("Block");
@@ -273,7 +297,7 @@ public class FighterController : MonoBehaviour
         if (opponent == null || isAttacking) { moveInput = 0f; return; }
 
         float dist = Mathf.Abs(opponent.position.x - transform.position.x);
-        var foe = opponent.GetComponent<FighterController>();
+        var foe = Foe();
         bool foeAttacking = foe != null && foe.IsAttacking;
 
         aiCooldown -= Time.deltaTime;

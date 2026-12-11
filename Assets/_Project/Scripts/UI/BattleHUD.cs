@@ -23,6 +23,15 @@ public class BattleHUD : MonoBehaviour
     [SerializeField] private TMP_Text roundText;
     [SerializeField] private TMP_Text koText;
 
+    // Últimos valores mostrados: el texto solo se reescribe cuando
+    // cambia. Reescribirlo cada frame obliga a TextMeshPro a
+    // reconstruir la malla del texto y eso hace lento el juego.
+    private int lastSuperP1 = -1;
+    private int lastSuperP2 = -1;
+    private int lastAssistCharges = -1;
+    private int lastTimerSeconds = -1;
+    private int lastRound = -1;
+
     public void ShowKO(string text)
     {
         if (koText != null)
@@ -49,8 +58,13 @@ public class BattleHUD : MonoBehaviour
             bar.value = fighter.currentHealth;
 
         var superText = isP1 ? superBarsTextP1 : superBarsTextP2;
-        if (superText != null)
+        int lastSuper = isP1 ? lastSuperP1 : lastSuperP2;
+        if (superText != null && fighter.superBars != lastSuper)
+        {
             superText.text = new string('●', fighter.superBars) + new string('○', 3 - fighter.superBars);
+            if (isP1) lastSuperP1 = fighter.superBars;
+            else lastSuperP2 = fighter.superBars;
+        }
 
         if (isP1 && ashBarP1 != null)
             ashBarP1.value = fighter.ashMeter / 100f;
@@ -63,8 +77,11 @@ public class BattleHUD : MonoBehaviour
         var bar = assistBarP1 != null ? assistBarP1 : ashBarP1;
         if (bar != null)
             bar.value = fighter.assistMeter;
-        if (assistTextP1 != null)
+        if (assistTextP1 != null && fighter.assistCharges != lastAssistCharges)
+        {
             assistTextP1.text = "Asistencia " + new string('●', fighter.assistCharges) + new string('○', 3 - fighter.assistCharges);
+            lastAssistCharges = fighter.assistCharges;
+        }
     }
 
     public void SetTeamSuperAvailable(bool available)
@@ -75,13 +92,20 @@ public class BattleHUD : MonoBehaviour
 
     public void SetTimer(float seconds)
     {
-        if (timerText != null)
-            timerText.text = Mathf.CeilToInt(seconds).ToString();
+        int s = Mathf.CeilToInt(seconds);
+        if (timerText != null && s != lastTimerSeconds)
+        {
+            timerText.text = s.ToString();
+            lastTimerSeconds = s;
+        }
     }
 
     public void SetRound(int round)
     {
-        if (roundText != null)
+        if (roundText != null && round != lastRound)
+        {
             roundText.text = "ROUND " + round;
+            lastRound = round;
+        }
     }
 }
