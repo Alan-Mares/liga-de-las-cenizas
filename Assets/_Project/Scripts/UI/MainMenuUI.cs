@@ -7,7 +7,11 @@ using UnityEngine.UI;
 
 // Botones del menú principal y de la pantalla de resultados.
 // El juego es solo peleas: Jugar pasa por la pantalla de carga
-// y va directo a la ruleta de personajes.
+// y va directo a la ruleta de personajes. La pantalla de
+// resultados solo sale cuando pierdes en el ciclo arcade:
+// "Volver a intentar" te manda contra los mismos tres rivales
+// (eligiendo de nuevo tu orden) y "Salir" cierra el ciclo, así
+// que al jugar otra vez eliges otro equipo y otras tercias.
 //
 // También se puede jugar como juego de puros botones: WASD mueve
 // la opción marcada y Enter la elige. El mouse sigue funcionando.
@@ -19,6 +23,7 @@ public class MainMenuUI : MonoBehaviour
 
     void Start()
     {
+        ConfigureResultsScreen();
         menuButtons.Clear();
         originalScales.Clear();
 
@@ -151,14 +156,82 @@ public class MainMenuUI : MonoBehaviour
         text.raycastTarget = false;
     }
 
+    // En Resultados tras perder, los botones de la escena se
+    // renombran en runtime a "Volver a intentar" y "Salir", y el
+    // texto dice qué tercia te ganó. Así no hace falta correr
+    // Setup Completo para ver el cambio.
+    void ConfigureResultsScreen()
+    {
+        if (SceneManager.GetActiveScene().name != "Results") return;
+        var gm = GameManager.Instance;
+        if (gm == null || !gm.arcadeActive || gm.enemyParty.Count != 3) return;
+
+        SetButtonLabel("ButtonPlayAgain", "Volver a intentar");
+        SetButtonLabel("ButtonBackToMenu", "Salir");
+
+        var title = FindText("Title");
+        if (title != null) title.text = "DERROTA";
+
+        var result = FindText("ResultText");
+        if (result != null)
+        {
+            result.text =
+                $"Ciclo {gm.arcadeCycle} · Tercia {gm.arcadeStage} — te ganó: " +
+                $"{gm.enemyParty[0].displayName}, {gm.enemyParty[1].displayName} y {gm.enemyParty[2].displayName}.\n" +
+                "Volver a intentar: contra los mismos tres, eligiendo de nuevo tu orden.\n" +
+                "Salir: eliges otro equipo y las tercias empiezan desde cero.";
+            result.fontSize = 23;
+            var rect = result.GetComponent<RectTransform>();
+            if (rect != null)
+            {
+                rect.anchoredPosition = new Vector2(0f, 95f);
+                rect.sizeDelta = new Vector2(1500f, 110f);
+            }
+        }
+    }
+
+    static TMP_Text FindText(string objectName)
+    {
+        var go = GameObject.Find(objectName);
+        return go != null ? go.GetComponent<TMP_Text>() : null;
+    }
+
+    static void SetButtonLabel(string objectName, string label)
+    {
+        var go = GameObject.Find(objectName);
+        if (go == null) return;
+        var text = go.GetComponentInChildren<TMP_Text>(true);
+        if (text != null) text.text = label;
+    }
+
     public void OnPlay()
     {
+        var gm = GameManager.Instance;
+        // Resultados tras perder: revancha contra los mismos tres.
+        if (SceneManager.GetActiveScene().name == "Results"
+            && gm != null && gm.arcadeActive
+            && gm.currentParty.Count == 3 && gm.enemyParty.Count == 3)
+        {
+            gm.RetryArcadeBattle();
+            SceneManager.LoadScene("CharacterSelect");
+            return;
+        }
+
+        // Jugar desde el menú: elección normal en la ruleta.
+        if (gm != null) gm.pendingOrderSelection = false;
         LoadingUI.targetScene = "CharacterSelect";
         SceneManager.LoadScene("Loading");
     }
 
     public void OnBackToMenu()
     {
+        // Salir tras perder cierra el ciclo arcade: la próxima vez
+        // eliges otro equipo y se sortean otras tercias.
+        if (SceneManager.GetActiveScene().name == "Results"
+            && GameManager.Instance != null)
+        {
+            GameManager.Instance.EndArcadeRun();
+        }
         SceneManager.LoadScene("MainMenu");
     }
 

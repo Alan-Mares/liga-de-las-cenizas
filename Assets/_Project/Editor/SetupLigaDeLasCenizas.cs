@@ -837,16 +837,18 @@ public static class SetupLigaDeLasCenizas
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
             new Vector2(0f, 60f), new Vector2(1000f, 40f));
 
-        // Solo peleas: otra vez a la ruleta (con pantalla de carga)
-        // o de vuelta al menú.
+        // Resultados solo sale al perder en el ciclo arcade:
+        // "Volver a intentar" es la revancha contra los mismos tres
+        // rivales y "Salir" cierra el ciclo y vuelve al menú.
+        // MainMenuUI pone el texto exacto de la derrota en runtime.
         GameObject resultsGO = new GameObject("ResultsUI");
         MainMenuUI menuUI = resultsGO.AddComponent<MainMenuUI>();
-        Button btnAgain = CreateButton(canvas.transform, "ButtonPlayAgain", "Jugar otra vez",
+        Button btnAgain = CreateButton(canvas.transform, "ButtonPlayAgain", "Volver a intentar",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
             new Vector2(0f, -30f), new Vector2(340f, 64f));
         UnityEventTools.AddPersistentListener(btnAgain.onClick, menuUI.OnPlay);
         EditorUtility.SetDirty(btnAgain.gameObject);
-        Button btnMenu = CreateButton(canvas.transform, "ButtonBackToMenu", "Menú",
+        Button btnMenu = CreateButton(canvas.transform, "ButtonBackToMenu", "Salir",
             new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
             new Vector2(0f, -120f), new Vector2(340f, 64f));
         UnityEventTools.AddPersistentListener(btnMenu.onClick, menuUI.OnBackToMenu);

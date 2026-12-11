@@ -562,8 +562,13 @@ public class BattleManager : MonoBehaviour
         StartCoroutine(EndBattleSequence(playerWon));
     }
 
-    // Final estilo KOF: el ganador hace su pose de victoria, sale
-    // el texto en pantalla y luego se pasa a Resultados.
+    // Final estilo KOF: el ganador hace su pose de victoria y sale
+    // el texto en pantalla. De ahí, según el ciclo arcade:
+    // - Si ganaste, no hay pantalla de resultados: se sortea la
+    //   siguiente tercia rival (sin repetir personajes hasta agotar
+    //   el roster) y pasas directo a elegir de nuevo tu orden.
+    // - Si perdiste, vas a Resultados, donde "Volver a intentar"
+    //   te manda contra los mismos tres y "Salir" cierra el ciclo.
     private IEnumerator EndBattleSequence(bool playerWon)
     {
         var winner = playerWon ? currentP1 : currentP2;
@@ -571,7 +576,23 @@ public class BattleManager : MonoBehaviour
         if (hud != null) hud.ShowKO(playerWon ? "¡VICTORIA!" : "DERROTA");
         yield return new WaitForSeconds(3.5f);
         if (hud != null) hud.ShowKO("");
-        try { UnityEngine.SceneManagement.SceneManager.LoadScene("Results"); }
-        catch { Debug.Log("Fin de la pelea. Pulsa Stop y abre Results si quieres verla."); }
+
+        string nextScene = "Results";
+        var gm = GameManager.Instance;
+        if (gm != null && gm.arcadeActive)
+        {
+            if (playerWon)
+            {
+                if (gm.AdvanceArcadeAfterWin())
+                    nextScene = "CharacterSelect";
+            }
+            else
+            {
+                gm.RegisterArcadeLoss();
+            }
+        }
+
+        try { UnityEngine.SceneManagement.SceneManager.LoadScene(nextScene); }
+        catch { Debug.Log($"Fin de la pelea. Pulsa Stop y abre {nextScene} si quieres verla."); }
     }
 }

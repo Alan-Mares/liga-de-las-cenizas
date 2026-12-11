@@ -11,7 +11,11 @@ using UnityEngine.UI;
 // WASD mueve el cursor y Enter elige. Al completar los 3 sale
 // la pantalla de orden para decidir quién pelea primero, segundo
 // y tercero; al final Enter confirma que estás de acuerdo.
-// El rival, que lo pelea el bot, recibe 3 al azar de los demás.
+// La primera tercia rival sale al azar de los que no elegiste y
+// de ahí sigue el ciclo arcade de GameManager: si ganas, esta
+// misma pantalla se abre directo en el orden de tu equipo contra
+// la siguiente tercia, sin repetir personajes hasta agotar el
+// roster; si pierdes y reintentas, es contra los mismos tres.
 public class CharacterSelect : MonoBehaviour
 {
     [SerializeField] private Transform gridParent;
@@ -48,6 +52,11 @@ public class CharacterSelect : MonoBehaviour
     private Dictionary<FighterData, Button> buttons = new Dictionary<FighterData, Button>();
     private Dictionary<FighterData, TMP_Text> labels = new Dictionary<FighterData, TMP_Text>();
     private Phase phase = Phase.Selecting;
+    // true cuando se entra solo a reordenar el equipo que ya traías
+    // (ganaste y sigue otra tercia, o perdiste y reintentas contra
+    // los mismos tres): la tercia rival ya está sorteada y no se
+    // vuelve a sortear al confirmar.
+    private bool orderOnlyMode;
     private int cursorIndex;
     private int orderCursorIndex;
     // Opciones de abajo al confirmar el orden, de izquierda a
@@ -91,6 +100,33 @@ public class CharacterSelect : MonoBehaviour
         BuildOrderPanel();
         cursorIndex = 0;
         UpdateUI(CurrentCursorFighter());
+
+        // Ciclo arcade: tras ganar (siguiente tercia) o al reintentar
+        // tras perder (los mismos tres), se entra directo a elegir
+        // el orden de tu equipo, sin pasar por la ruleta.
+        var gm = GameManager.Instance;
+        if (gm != null && gm.pendingOrderSelection && gm.arcadeActive
+            && gm.currentParty.Count == 3 && gm.enemyParty.Count == 3)
+        {
+            // Se consume la petición: si sales de aquí a la ruleta,
+            // la próxima vez que entres será elección normal.
+            gm.pendingOrderSelection = false;
+            selected.Clear();
+            foreach (var member in gm.currentParty)
+            {
+                // La misma instancia que usa la ruleta, buscada por id.
+                var fighter = member != null
+                    ? allFighters.Find(f => f.fighterId == member.fighterId)
+                    : null;
+                if (fighter != null && !selected.Contains(fighter))
+                    selected.Add(fighter);
+            }
+            if (selected.Count == 3)
+            {
+                orderOnlyMode = true;
+                OpenOrder();
+            }
+        }
     }
 
     void Update()
@@ -360,8 +396,8 @@ public class CharacterSelect : MonoBehaviour
             "OrderTitle", "ORDEN DE PELEA", 58,
             new Vector2(0f, 390f), new Vector2(1400f, 80f));
         orderInstructionText = CreateOverlayText(
-            "OrderInstruction", "", 27,
-            new Vector2(0f, 315f), new Vector2(1500f, 70f));
+            "OrderInstruction", "", 25,
+            new Vector2(0f, 312f), new Vector2(1600f, 100f));
 
         for (int i = 0; i < 3; i++)
             orderCards.Add(CreateOrderCard(i));
@@ -648,10 +684,25 @@ public class CharacterSelect : MonoBehaviour
 
     void ReturnToSelection()
     {
+        // Volver a la ruleta cierra el ciclo arcade en curso: al
+        // confirmar otro equipo, las tercias empiezan desde cero.
+        orderOnlyMode = false;
         phase = Phase.Selecting;
         orderedTeam.Clear();
         if (orderPanel != null) orderPanel.SetActive(false);
         UpdateUI(CurrentCursorFighter());
+    }
+
+    // Línea con la tercia rival que sigue, para saber contra quién
+    // vas antes de decidir tu orden.
+    string RivalsLine()
+    {
+        // Solo cuando la tercia ya está sorteada (siguiente tercia o
+        // revancha). En la elección inicial todavía no se sortea.
+        var gm = GameManager.Instance;
+        if (!orderOnlyMode || gm == null || !gm.arcadeActive || gm.enemyParty.Count != 3) return "";
+        return $"Ciclo {gm.arcadeCycle} · Tercia {gm.arcadeStage} — Rivales: " +
+               $"{gm.enemyParty[0].displayName}, {gm.enemyParty[1].displayName} y {gm.enemyParty[2].displayName}\n";
     }
 
     void RefreshOrderUI()
@@ -661,7 +712,7 @@ public class CharacterSelect : MonoBehaviour
         if (phase == Phase.ConfirmOrder && orderedTeam.Count == 3)
         {
             orderTitleText.text = "¿ASÍ QUIERES QUE PELEEN?";
-            orderInstructionText.text =
+            orderInstructionText.text = RivalsLine() +
                 $"1º {orderedTeam[0].displayName}  ·  2º {orderedTeam[1].displayName}  ·  3º {orderedTeam[2].displayName}\n" +
                 "WASD: moverte entre las opciones de abajo   ·   Enter: elegir la marcada   ·   Mouse también funciona";
         }
@@ -670,7 +721,7 @@ public class CharacterSelect : MonoBehaviour
             string position = orderedTeam.Count == 0 ? "primero"
                 : orderedTeam.Count == 1 ? "segundo" : "tercero";
             orderTitleText.text = "ORDEN DE PELEA";
-            orderInstructionText.text =
+            orderInstructionText.text = RivalsLine() +
                 $"Elige quién pelea {position}: WASD para moverte y Enter para confirmar.\n" +
                 "Retroceso deshace el último · Escape vuelve a elegir · Mouse también funciona";
         }
@@ -753,19 +804,23 @@ public class CharacterSelect : MonoBehaviour
     {
         if (team == null || team.Count != 3) return;
 
-        if (GameManager.Instance != null)
+        var gm = GameManager.Instance;
+        if (gm != null)
         {
-            GameManager.Instance.SetParty(new List<FighterData>(team));
-            // El rival (bot) recibe 3 al azar de los que no elegiste.
-            var pool = allFighters.Where(f => !team.Contains(f)).ToList();
-            var enemy = new List<FighterData>();
-            while (pool.Count > 0 && enemy.Count < 3)
+            if (orderOnlyMode && gm.arcadeActive && gm.enemyParty.Count == 3)
             {
-                int i = Random.Range(0, pool.Count);
-                enemy.Add(pool[i]);
-                pool.RemoveAt(i);
+                // Siguiente tercia tras ganar, o revancha contra los
+                // mismos tres tras perder: la tercia rival ya está
+                // sorteada, solo cambia el orden de tu equipo.
+                gm.SetParty(new List<FighterData>(team));
             }
-            GameManager.Instance.SetEnemyParty(enemy);
+            else
+            {
+                // Equipo recién elegido en la ruleta: empieza un ciclo
+                // arcade nuevo y se sortea la primera tercia rival
+                // de los que no elegiste.
+                gm.StartArcadeRun(new List<FighterData>(team), allFighters);
+            }
         }
         SceneManager.LoadScene("Battle");
     }

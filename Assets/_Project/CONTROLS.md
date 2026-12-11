@@ -18,6 +18,15 @@ En esa pantalla, Retroceso deshace el último puesto o permite cambiar el orden,
 
 La pausa con Escape también se mueve con WASD y se confirma con Enter.
 
+## Ciclo de tercias rivales
+
+Tu equipo se queda fijo y vas peleando contra tercias rivales al azar, sin repetir personajes:
+
+- **Si ganas**: no sale la pantalla de resultados. Se sortea otra tercia de los personajes que todavía no han entrado y pasas directo a elegir de nuevo el orden de tu equipo (la pantalla dice contra quién vas: ciclo, número de tercia y los tres rivales).
+- Como son 20 personajes y tu equipo usa 3, quedan 17 rivales: salen 5 tercias completas y una última con los 2 que faltaban más 1 que ya había entrado, para que nadie se quede sin pelear. Al ganar esa última empieza un **ciclo nuevo**, con todos disponibles otra vez en otro orden al azar. Así el ciclo sigue siempre.
+- **Si pierdes**: sale la pantalla de derrota con la tercia que te ganó. **Volver a intentar** te manda contra los mismos tres (puedes cambiar el orden de tu equipo antes de la revancha). **Salir** cierra el ciclo: vuelves al menú y, al jugar de nuevo, eliges otro equipo en la ruleta y las tercias empiezan desde cero.
+- En la pantalla de orden, **Volver a elegir** o Escape también cierra el ciclo y te regresa a la ruleta para escoger otro equipo.
+
 ## Pelea con teclado
 
 Jugador 1:
