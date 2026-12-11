@@ -11,7 +11,8 @@ using UnityEngine.UI;
 // WASD mueve el cursor y Enter elige. Al completar los 3 sale
 // la pantalla de orden para decidir quién pelea primero, segundo
 // y tercero; al final Enter confirma que estás de acuerdo.
-// La primera tercia rival sale al azar de los que no elegiste y
+// La primera tercia rival sale al azar de los 20 personajes
+// (también pueden salir los de tu equipo) y
 // de ahí sigue el ciclo arcade de GameManager: si ganas, esta
 // misma pantalla se abre directo en el orden de tu equipo contra
 // la siguiente tercia, sin repetir personajes hasta agotar el
@@ -818,7 +819,7 @@ public class CharacterSelect : MonoBehaviour
             {
                 // Equipo recién elegido en la ruleta: empieza un ciclo
                 // arcade nuevo y se sortea la primera tercia rival
-                // de los que no elegiste.
+                // de los 20 personajes, incluidos los de tu equipo.
                 gm.StartArcadeRun(new List<FighterData>(team), allFighters);
             }
         }

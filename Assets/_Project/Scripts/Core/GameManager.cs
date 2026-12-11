@@ -82,11 +82,13 @@ public class GameManager : MonoBehaviour
     // El jugador conserva su equipo y va peleando contra tercias
     // rivales al azar, sin repetir personajes: cada tercia derrotada
     // queda marcada y la siguiente sale de los que todavía no han
-    // entrado. Como el roster es de 20 y tu equipo usa 3, quedan 17
-    // rivales: 5 tercias completas (15) y una última con los 2 que
-    // faltaban más 1 que ya había entrado, para que nadie se quede
-    // sin pelear. Al derrotar esa última, empieza un ciclo nuevo
-    // con todos disponibles otra vez, en otro orden al azar.
+    // entrado. Cuentan los 20 personajes, incluidos los 3 de tu
+    // equipo: también pueden salir como rivales, así que a veces
+    // peleas contra tus mismos personajes. Son 6 tercias completas
+    // (18) y una última con los 2 que faltaban más 1 que ya había
+    // entrado, para que nadie se quede sin pelear: 7 tercias por
+    // ciclo. Al derrotar esa última, empieza un ciclo nuevo con
+    // todos disponibles otra vez, en otro orden al azar.
     //
     // Si pierdes, la tercia que te ganó NO se marca: "Volver a
     // intentar" te manda contra los mismos tres. Si sales, el ciclo
@@ -107,7 +109,8 @@ public class GameManager : MonoBehaviour
     public bool pendingOrderSelection;
 
     // Empieza un ciclo nuevo con el equipo elegido en la ruleta y
-    // sortea la primera tercia rival de los que no elegiste.
+    // sortea la primera tercia rival de los 20 personajes,
+    // incluidos los de tu propio equipo.
     public void StartArcadeRun(List<FighterData> team, List<FighterData> allFighters)
     {
         SetParty(team);
@@ -130,7 +133,7 @@ public class GameManager : MonoBehaviour
 
         var allFighters = new List<FighterData>(Resources.LoadAll<FighterData>("Fighters"));
         allFighters.RemoveAll(f => f == null);
-        if (allFighters.Count < 6) return false;
+        if (allFighters.Count < 3) return false;
 
         var justDefeatedIds = new List<string>();
         foreach (var fighter in enemyParty)
@@ -192,15 +195,14 @@ public class GameManager : MonoBehaviour
         enemyParty = new List<FighterData>();
     }
 
-    // Rivales que todavía no han entrado en este ciclo: todos menos
-    // tu equipo y menos los ya derrotados.
+    // Rivales que todavía no han entrado en este ciclo: todos los
+    // personajes (también los de tu equipo) menos los ya derrotados.
     List<FighterData> UnusedRivals(List<FighterData> allFighters)
     {
         var unused = new List<FighterData>();
         foreach (var fighter in allFighters)
         {
             if (fighter == null || string.IsNullOrEmpty(fighter.fighterId)) continue;
-            if (PartyContains(fighter.fighterId)) continue;
             if (arcadeUsedEnemyIds.Contains(fighter.fighterId)) continue;
             unused.Add(fighter);
         }
@@ -231,7 +233,6 @@ public class GameManager : MonoBehaviour
             foreach (var fighter in allFighters)
             {
                 if (fighter == null || string.IsNullOrEmpty(fighter.fighterId)) continue;
-                if (PartyContains(fighter.fighterId)) continue;
                 if (trio.Contains(fighter)) continue;
                 if (avoidFillerIds != null && avoidFillerIds.Contains(fighter.fighterId))
                     fallbackFillers.Add(fighter);
