@@ -12,7 +12,8 @@ public class FighterController : MonoBehaviour
         None,     // ya estaba KO, no pasó nada
         Hit,      // conectó
         Blocked,  // lo cubrió sosteniendo hacia atrás
-        Absorbed  // lo absorbió el Advance Strike y contraatacó
+        Absorbed, // lo absorbió el Advance Strike y contraatacó
+        Evaded    // lo esquivó con el dash hacia atrás (doble toque)
     }
 
     [Header("Referencias")]
@@ -23,7 +24,14 @@ public class FighterController : MonoBehaviour
     [SerializeField] private Transform opponent;
 
     [Header("Movimiento")]
-    [SerializeField] private float moveSpeed = 6f;
+    // Caminar ya no va a 6: a esa velocidad los pies patinaban
+    // porque la zancada del sprite es corta. Caminar hacia el
+    // rival es un poco más rápido que retroceder, como en KOF,
+    // y la velocidad de verdad llega con el doble toque (correr).
+    [SerializeField] private float walkForwardSpeed = 3.4f;
+    [SerializeField] private float walkBackSpeed = 2.9f;
+    [SerializeField] private float runSpeed = 7.4f;
+    [SerializeField] private float backdashSpeed = 7.2f;
     [SerializeField] private float jumpForce = 12f;
     [SerializeField] private float groundCheckRadius = 0.15f;
 
@@ -45,6 +53,8 @@ public class FighterController : MonoBehaviour
     public bool useAI; // P2: el bot pelea solo (ataca, bloquea, salta)
     public bool isKO;
     public bool IsAttacking => isAttacking;
+    public bool IsRunning => isRunning;
+    public bool IsBackdashing => backdashTimer > 0f;
     // Advance Strike (KOF XV): contraataque que absorbe golpes.
     public bool advanceStrikeActive;
     private float advanceTimer;
@@ -69,6 +79,28 @@ public class FighterController : MonoBehaviour
     private int jumpCount;
     private const int MaxJumps = 2; // Doble salto, no más.
     private FighterInput input;
+    // Doble toque A/D: hacia el rival corre (sosteniendo el
+    // segundo toque), hacia atrás hace dash de esquive con un
+    // pequeño salto. Solo de pie en el suelo: ni saltando ni
+    // agachado, como se pidió.
+    private const float DoubleTapWindow = 0.28f;
+    private const float BackdashDuration = 0.30f;
+    private const float BackdashInvulnTime = 0.17f;
+    private int lastTapDirection;
+    private float lastTapTime = -10f;
+    private bool isRunning;
+    private int runDirection;
+    private bool aiRunning;
+    private float backdashTimer;
+    private float backdashInvulnTimer;
+    private int backdashDirection;
+    private bool backdashAirborne;
+    // Velocidad horizontal deseada y actual: se acelera y frena
+    // suave en vez de arrancar/parar de golpe, para que caminar
+    // y correr se vean con peso y no tiezos.
+    private float targetMoveVelocityX;
+    private float currentMoveVelocityX;
+    private float locomotionPhase;
     private float aiCooldown;
     private float aiBlockTimer;
     private bool aiCrouch;
@@ -177,6 +209,16 @@ public class FighterController : MonoBehaviour
 
         moveInput = 0f;
         rawMoveInput = 0f;
+        lastTapDirection = 0;
+        isRunning = false;
+        aiRunning = false;
+        backdashTimer = 0f;
+        backdashInvulnTimer = 0f;
+        backdashAirborne = false;
+        targetMoveVelocityX = 0f;
+        currentMoveVelocityX = 0f;
+        transform.rotation = Quaternion.identity;
+        if (animator != null) animator.speed = 1f;
         hitstunTimer = 0f;
         advanceStrikeActive = false;
         advanceTimer = 0f;
@@ -214,6 +256,13 @@ public class FighterController : MonoBehaviour
     {
         isKO = true;
         isAttacking = false;
+        isRunning = false;
+        backdashTimer = 0f;
+        backdashInvulnTimer = 0f;
+        targetMoveVelocityX = 0f;
+        currentMoveVelocityX = 0f;
+        transform.rotation = Quaternion.identity;
+        if (animator != null) animator.speed = 1f;
         if (rb != null) rb.linearVelocity = Vector2.zero;
         if (HasAnimator() && HasTrigger("KO")) animator.SetTrigger("KO");
     }
@@ -221,6 +270,12 @@ public class FighterController : MonoBehaviour
     public void PlayVictory()
     {
         isAttacking = false;
+        isRunning = false;
+        backdashTimer = 0f;
+        targetMoveVelocityX = 0f;
+        currentMoveVelocityX = 0f;
+        transform.rotation = Quaternion.identity;
+        if (animator != null) animator.speed = 1f;
         if (rb != null) rb.linearVelocity = Vector2.zero;
         if (HasAnimator() && HasTrigger("Victory")) animator.SetTrigger("Victory");
     }
@@ -231,6 +286,10 @@ public class FighterController : MonoBehaviour
         // Cuando la pelea terminó, nadie se mueve ni pega más.
         if (battleManager == null) battleManager = FindAnyObjectByType<BattleManager>();
         if (battleManager != null && battleManager.battleOver) return;
+        // En pausa o hitstop (timeScale 0) no se registran toques
+        // ni ataques: si no, un doble toque en pausa saldría como
+        // dash al reanudar.
+        if (Time.timeScale == 0f) return;
 
         if (advanceStrikeActive)
         {
@@ -238,10 +297,23 @@ public class FighterController : MonoBehaviour
             if (advanceTimer <= 0f) advanceStrikeActive = false;
         }
 
+        if (backdashTimer > 0f) backdashTimer -= Time.deltaTime;
+        if (backdashInvulnTimer > 0f) backdashInvulnTimer -= Time.deltaTime;
+
         // Aturdido por un golpe: no se mueve ni pega hasta que pasa.
+        // La inclinación de correr/caminar vuelve a cero y la
+        // animación a su velocidad normal mientras tanto.
         if (hitstunTimer > 0f)
         {
             hitstunTimer -= Time.deltaTime;
+            isRunning = false;
+            targetMoveVelocityX = 0f;
+            if (animator != null)
+                animator.speed = Mathf.MoveTowards(animator.speed, 1f, Time.deltaTime * 8f);
+            float z = transform.eulerAngles.z;
+            if (z > 180f) z -= 360f;
+            transform.rotation = Quaternion.Euler(0f, 0f,
+                Mathf.LerpAngle(z, 0f, Time.deltaTime * 10f));
             return;
         }
 
@@ -271,7 +343,11 @@ public class FighterController : MonoBehaviour
             isGrounded = true;
             break;
         }
-        if (isGrounded) jumpCount = 0;
+        if (isGrounded)
+        {
+            jumpCount = 0;
+            if (backdashTimer <= 0f) backdashAirborne = false;
+        }
 
         // Aterrizaje: el cuerpo se aplasta un momento y vuelve,
         // como en los juegos de pelea con squash & stretch.
@@ -280,8 +356,98 @@ public class FighterController : MonoBehaviour
         squashY = Mathf.MoveTowards(squashY, 1f, Time.deltaTime * 4f);
 
         // Agacharse: S en P1, flecha abajo en P2. El bot se agacha a veces.
-        bool isCrouching = (useAI ? aiCrouch : input.GetCrouch()) && isGrounded && !isAttacking;
+        // Durante el dash de esquive no se agacha: está en el saltito.
+        bool isCrouching = (useAI ? aiCrouch : input.GetCrouch())
+            && isGrounded && !isAttacking && backdashTimer <= 0f;
         if (isCrouching) moveInput = 0f;
+
+        // Doble toque A/D (humano): hacia el rival corre sosteniendo
+        // el segundo toque; hacia atrás hace el dash de esquive en
+        // vez de cubrirse. Solo de pie en el suelo: un toque en el
+        // aire o agachado no cuenta ni se guarda para después.
+        if (!useAI && input.GetMoveTapDown(out int tapDirection))
+        {
+            if (isGrounded && !isCrouching && !isAttacking && backdashTimer <= 0f)
+            {
+                if (tapDirection == lastTapDirection
+                    && Time.time - lastTapTime <= DoubleTapWindow)
+                {
+                    lastTapDirection = 0;
+                    if (tapDirection == DirectionTowardOpponent())
+                    {
+                        isRunning = true;
+                        runDirection = tapDirection;
+                    }
+                    else
+                    {
+                        StartBackdash(tapDirection);
+                    }
+                }
+                else
+                {
+                    lastTapDirection = tapDirection;
+                    lastTapTime = Time.time;
+                }
+            }
+            else
+            {
+                lastTapDirection = 0;
+            }
+        }
+
+        // Correr se mantiene mientras se sostiene la dirección
+        // hacia el rival. Se corta al soltar, agacharse, atacar,
+        // salir del suelo o llegar junto al rival (para no
+        // empujarlo ni atravesarlo corriendo).
+        if (isRunning)
+        {
+            bool stillHolding = Mathf.Sign(rawMoveInput) == runDirection
+                && Mathf.Abs(rawMoveInput) > 0.1f;
+            float foeDistance = opponent != null
+                ? Mathf.Abs(opponent.position.x - transform.position.x)
+                : 99f;
+            if (!stillHolding || !isGrounded || isCrouching || isAttacking
+                || backdashTimer > 0f || foeDistance < 1.05f
+                || runDirection != DirectionTowardOpponent())
+                isRunning = false;
+        }
+        if (backdashTimer > 0f) moveInput = backdashDirection;
+
+        // Velocidad horizontal deseada según el estado. FixedUpdate
+        // acelera hacia ella suave, no de golpe.
+        if (backdashTimer > 0f)
+        {
+            targetMoveVelocityX = backdashDirection * backdashSpeed;
+        }
+        else if (isAttacking || isCrouching)
+        {
+            targetMoveVelocityX = 0f;
+        }
+        else if (!isGrounded)
+        {
+            // En el aire se conserva el impulso (si venía corriendo,
+            // FixedUpdate lo baja suave) y se puede corregir un poco.
+            // Tras el dash, en cambio, no se sigue volando hacia atrás.
+            targetMoveVelocityX = backdashAirborne
+                ? 0f
+                : Mathf.Sign(rawMoveInput) * 4.6f
+                    * Mathf.Min(1f, Mathf.Abs(rawMoveInput));
+            if (Mathf.Abs(rawMoveInput) < 0.1f) targetMoveVelocityX = 0f;
+        }
+        else if (Mathf.Abs(moveInput) > 0.1f)
+        {
+            int moveDirection = moveInput > 0f ? 1 : -1;
+            bool towardFoe = moveDirection == DirectionTowardOpponent();
+            float speed = (isRunning || aiRunning)
+                ? runSpeed
+                : towardFoe ? walkForwardSpeed : walkBackSpeed;
+            targetMoveVelocityX = moveDirection * speed
+                * Mathf.Min(1f, Mathf.Abs(moveInput));
+        }
+        else
+        {
+            targetMoveVelocityX = 0f;
+        }
 
         // Bloqueo: si el rival está pegando y se sostiene hacia
         // atrás, se ve la pose de bloqueo. También vale agachado:
@@ -298,9 +464,37 @@ public class FighterController : MonoBehaviour
         // así que se baja la altura del personaje mientras se agacha.
         // El GroundCheck se baja en local para seguir tocando el
         // suelo con la escala reducida y que no parpadee.
+        // Peso en movimiento: la zancada se prueba corriendo, no en
+        // una pose. Al caminar/correr el cuerpo sube y baja con
+        // cada paso y se inclina hacia donde va (más al correr),
+        // sincronizado con la distancia recorrida para que el pie
+        // apoyado no patine sobre el suelo.
+        bool locomoting = isGrounded && !isAttacking && !isCrouching
+            && Mathf.Abs(currentMoveVelocityX) > 0.4f;
+        if (locomoting)
+        {
+            float strideCycle = (isRunning || aiRunning) ? 2.1f : 1.5f;
+            locomotionPhase += Mathf.Abs(currentMoveVelocityX)
+                * Time.deltaTime / strideCycle * Mathf.PI * 2f;
+        }
+        float bob = locomoting
+            ? Mathf.Sin(locomotionPhase) * ((isRunning || aiRunning) ? 0.035f : 0.02f)
+            : 0f;
+        float leanDegrees = 0f;
+        if (backdashTimer > 0f) leanDegrees = 6f;
+        else if (locomoting && (isRunning || aiRunning)) leanDegrees = 7f;
+        else if (locomoting) leanDegrees = 2.5f;
+        int leanDirection = backdashTimer > 0f
+            ? backdashDirection
+            : currentMoveVelocityX > 0f ? 1 : -1;
+        float currentZ = transform.eulerAngles.z;
+        if (currentZ > 180f) currentZ -= 360f;
+        transform.rotation = Quaternion.Euler(0f, 0f, Mathf.LerpAngle(
+            currentZ, -leanDirection * leanDegrees, Time.deltaTime * 12f));
+
         var sc = transform.localScale;
-        float targetY = (isCrouching ? 0.65f : 1f) * squashY;
-        if (Mathf.Abs(sc.y - targetY) > 0.01f)
+        float targetY = (isCrouching ? 0.65f : 1f) * squashY * (1f + bob);
+        if (Mathf.Abs(sc.y - targetY) > 0.002f)
             transform.localScale = new Vector3(sc.x, targetY, sc.z);
         if (groundCheck != null)
             groundCheck.localPosition = new Vector3(0f, isCrouching ? -1.46f : -0.95f, 0f);
@@ -311,7 +505,20 @@ public class FighterController : MonoBehaviour
         {
             // Solo se escriben los parámetros cuando cambian:
             // escribirlos cada frame pesa en el CPU.
-            float speed = Mathf.Abs(moveInput);
+            float speed = backdashTimer > 0f ? 1f
+                : (isRunning || aiRunning) ? 2f
+                : Mathf.Round(Mathf.Abs(moveInput) * 100f) / 100f;
+            // El clip de caminata (6 frames) se reproduce al ritmo
+            // de la zancada real: caminando un poco más rápido que
+            // su fps base y corriendo al doble, para que los pies
+            // acompañen el avance en vez de patinar. Fuera de la
+            // locomoción vuelve a 1 y no acelera ataques ni golpes.
+            float targetAnimSpeed = 1f;
+            if (isGrounded && !isAttacking && !isCrouching
+                && Mathf.Abs(moveInput) > 0.1f)
+                targetAnimSpeed = (isRunning || aiRunning) ? 2.15f : 1.35f;
+            animator.speed = Mathf.MoveTowards(
+                animator.speed, targetAnimSpeed, Time.deltaTime * 8f);
             if (speed != lastAnimSpeed)
             {
                 animator.SetFloat("Speed", speed);
@@ -330,7 +537,9 @@ public class FighterController : MonoBehaviour
         }
 
         // Humano: salto, puño, patada, súper y asistencia.
-        if (!useAI)
+        // Durante el dash de esquive no se puede actuar: es la
+        // recuperación del esquive, como en KOF.
+        if (!useAI && backdashTimer <= 0f)
         {
             if (input.GetJumpDown() && jumpCount < MaxJumps && !isAttacking && !isCrouching)
             {
@@ -382,6 +591,7 @@ public class FighterController : MonoBehaviour
     // veces, se agacha a veces y se cubre si el rival está pegando.
     void DecideAI()
     {
+        aiRunning = false;
         if (opponent == null || isAttacking) { moveInput = 0f; return; }
 
         float dist = Mathf.Abs(opponent.position.x - transform.position.x);
@@ -419,6 +629,9 @@ public class FighterController : MonoBehaviour
         if (dist > 1.6f)
         {
             moveInput = opponent.position.x > transform.position.x ? 1f : -1f;
+            // De lejos el bot corre hacia el jugador, igual que el
+            // doble toque del humano; de cerca camina.
+            aiRunning = dist > 3.4f && isGrounded;
             if (dist > 4f && isGrounded && Random.value < 0.01f && jumpCount < MaxJumps)
                 Jump();
         }
@@ -454,8 +667,38 @@ public class FighterController : MonoBehaviour
 
     void FixedUpdate()
     {
-        // Movimiento horizontal con Rigidbody2D
-        rb.linearVelocity = new Vector2(moveInput * moveSpeed, rb.linearVelocity.y);
+        if (rb == null) return;
+        // Movimiento horizontal con Rigidbody2D. Ya no se pone la
+        // velocidad de golpe: se acelera/frena hacia la deseada
+        // para que caminar y correr tengan peso. El dash entra
+        // directo, y aturdido o atacando se conserva el empuje
+        // (knockback / paso de la patada) decayendo suave, en vez
+        // de borrarlo al siguiente frame de física.
+        if (isKO || (battleManager != null && battleManager.battleOver))
+        {
+            currentMoveVelocityX = 0f;
+            rb.linearVelocity = new Vector2(0f, rb.linearVelocity.y);
+        }
+        else if (backdashTimer > 0f)
+        {
+            currentMoveVelocityX = backdashDirection * backdashSpeed;
+            rb.linearVelocity = new Vector2(currentMoveVelocityX, rb.linearVelocity.y);
+        }
+        else if (hitstunTimer > 0f || isAttacking)
+        {
+            currentMoveVelocityX = Mathf.MoveTowards(
+                rb.linearVelocity.x, 0f, 12f * Time.fixedDeltaTime);
+            rb.linearVelocity = new Vector2(currentMoveVelocityX, rb.linearVelocity.y);
+        }
+        else
+        {
+            float accel = !isGrounded ? 14f
+                : targetMoveVelocityX == 0f ? 38f : 30f;
+            currentMoveVelocityX = Mathf.MoveTowards(
+                currentMoveVelocityX, targetMoveVelocityX,
+                accel * Time.fixedDeltaTime);
+            rb.linearVelocity = new Vector2(currentMoveVelocityX, rb.linearVelocity.y);
+        }
 
         // Límite del escenario: la cámara, con 1.2 de margen a
         // cada lado, así ninguno se sale de la pantalla y los dos
@@ -475,6 +718,10 @@ public class FighterController : MonoBehaviour
 
     void Jump()
     {
+        // Saltar corta la carrera (el impulso se conserva en el
+        // aire y baja suave) y el doble toque no aplica en el aire.
+        isRunning = false;
+        lastTapDirection = 0;
         jumpCount++;
         rb.linearVelocity = new Vector2(rb.linearVelocity.x, jumpForce);
         // Al saltar el cuerpo se estira un poco.
@@ -507,7 +754,11 @@ public class FighterController : MonoBehaviour
     // bloqueara y el golpe entrara completo.
     bool IsHoldingBack(Transform attacker = null)
     {
-        if (!isGrounded || isAttacking || hitstunTimer > 0f) return false;
+        // Corriendo o en el dash de esquive no se cubre: el doble
+        // toque hacia atrás esquiva en lugar de cubrirse. Sostener
+        // hacia atrás una sola vez sigue bloqueando como siempre.
+        if (!isGrounded || isAttacking || hitstunTimer > 0f
+            || isRunning || backdashTimer > 0f) return false;
 
         float heldDirection = useAI
             ? moveInput
@@ -529,6 +780,8 @@ public class FighterController : MonoBehaviour
     void StartAttack(int damage, float duration, Vector3 hitboxPos, string trigger)
     {
         isAttacking = true;
+        isRunning = false;
+        aiRunning = false;
         // La patada se tiene que VER como patada: la pierna sale
         // extendida y el luchador da un paso hacia adelante, como
         // en KOF 2002. El puño no hace esto.
@@ -568,6 +821,32 @@ public class FighterController : MonoBehaviour
         isAttacking = false;
     }
 
+    // Dirección hacia el rival: 1 si está a la derecha, -1 si no.
+    int DirectionTowardOpponent()
+    {
+        if (opponent != null)
+            return opponent.position.x >= transform.position.x ? 1 : -1;
+        return facingRight ? 1 : -1;
+    }
+
+    // Dash de esquive: pequeño salto hacia atrás con unos
+    // instantes de invulnerabilidad al inicio, como el backdash
+    // de KOF. No cubre: si el golpe llega después de esos
+    // instantes y todavía alcanza, sí pega.
+    void StartBackdash(int direction)
+    {
+        isRunning = false;
+        backdashDirection = direction;
+        backdashTimer = BackdashDuration;
+        backdashInvulnTimer = BackdashInvulnTime;
+        backdashAirborne = true;
+        currentMoveVelocityX = direction * backdashSpeed;
+        if (rb != null)
+            rb.linearVelocity = new Vector2(currentMoveVelocityX, 5.2f);
+        squashY = 1.08f;
+        if (HasAnimator() && HasTrigger("Jump")) animator.SetTrigger("Jump");
+    }
+
     // Gira automáticamente hacia el oponente, estilo KOF
     void AutoFace()
     {
@@ -601,6 +880,7 @@ public class FighterController : MonoBehaviour
         }
         advanceStrikeActive = true;
         advanceTimer = 0.5f;
+        isRunning = false;
         if (HasAnimator() && HasTrigger("Block")) animator.SetTrigger("Block");
     }
 
@@ -661,6 +941,7 @@ public class FighterController : MonoBehaviour
 
         superBars = 0;
         superMeter = 0f;
+        isRunning = false;
         // Grito y sonido de su elemento al lanzar el poder.
         FighterSounds.PlayShout(data, 0.7f);
         FighterSounds.PlayElementPower(data != null ? data.element : null);
@@ -681,6 +962,10 @@ public class FighterController : MonoBehaviour
     {
         // Ya noqueado: no sigue bajando la vida bajo cero.
         if (isKO || currentHealth <= 0) return HitResult.None;
+
+        // Dash de esquive: durante sus primeros instantes el golpe
+        // pasa de largo, sin daño y sin llenar medidores al rival.
+        if (backdashInvulnTimer > 0f) return HitResult.Evaded;
 
         // Advance Strike: absorbe el golpe sin daño y contraataca
         // derribando al rival, recuperando la media barra.
@@ -719,6 +1004,13 @@ public class FighterController : MonoBehaviour
             AddSuperMeter(0.25f);
             return HitResult.Blocked;
         }
+
+        // El golpe corta la carrera y el dash si ya pasó la
+        // invulnerabilidad inicial del esquive.
+        isRunning = false;
+        aiRunning = false;
+        backdashTimer = 0f;
+        backdashInvulnTimer = 0f;
 
         // Aguante reduce un poco el daño
         int finalDamage = Mathf.Max(1, damage - data.aguante / 4);

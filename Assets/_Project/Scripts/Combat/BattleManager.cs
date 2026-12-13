@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using TMPro;
 
 /// <summary>
 /// Controla un combate 1v1 por turnos de personajes, estilo KOF por equipos de 3 (sin tag).
@@ -43,6 +44,12 @@ public class BattleManager : MonoBehaviour
     {
         // Por si se entra directo a Battle sin pasar por Bootstrap.
         BootstrapLoader.ApplyFrameRate();
+        // La pista de controles de la escena puede ser de un Setup
+        // viejo: se actualiza en runtime con el doble toque A/D.
+        var hint = GameObject.Find("HintText");
+        var hintText = hint != null ? hint.GetComponent<TextMeshProUGUI>() : null;
+        if (hintText != null)
+            hintText.text = "P1: A/D caminar - doble toque hacia el rival correr - doble toque atrás dash - W saltar - S agacharse - J puño - U patada - I Advance Strike - K activar apoyo - P poder - L Asistencia - ESC pausa";
         InitBattle();
     }
 

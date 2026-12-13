@@ -31,7 +31,10 @@ Tu equipo se queda fijo y vas peleando contra tercias rivales al azar, sin repet
 
 Jugador 1:
 
-- **A/D**: moverse.
+- **A/D**: caminar. Hacia el rival se camina un poco más rápido que hacia atrás, y la animación de caminata va sincronizada con la zancada para que los pies no patinen.
+- **Doble toque A o D hacia el rival, sosteniendo el segundo toque**: correr hacia el rival. Se deja de correr al soltar la dirección, al llegar junto al rival, al saltar, agacharse o atacar.
+- **Doble toque A o D hacia atrás**: dash de esquive, un pequeño salto hacia atrás con unos instantes de invulnerabilidad al inicio. En ese momento no cubre: esquiva. Sostener hacia atrás una sola vez sigue cubriendo como siempre.
+- El doble toque **no funciona saltando ni agachado**: solo de pie en el suelo.
 - **W**: saltar; se puede hacer doble salto.
 - **S**: agacharse.
 - **S + dirección contraria al rival**: cubrirse agachado. Por ejemplo, si el rival está a la derecha, es **S + A**; si está a la izquierda, es **S + D**.
@@ -75,6 +78,7 @@ Funciona con mando de Xbox, PlayStation y Switch Pro, por cable o Bluetooth, sin
 - Si solo hay un mando, el Jugador 2 usa teclado.
 - Si no hay mando, se usa teclado.
 - La patada y activar apoyo todavía no tienen botón separado de mando.
+- El doble toque también funciona con stick o cruceta: dos toques hacia el rival para correr (sosteniendo el segundo) y dos toques hacia atrás para el dash de esquive. Hay que soltar la dirección entre toques.
 
 ## Cómo está hecho
 
