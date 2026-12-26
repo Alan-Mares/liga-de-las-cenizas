@@ -78,7 +78,13 @@ public class HitboxManager : MonoBehaviour
         {
             FighterSounds.PlayBlock();
         }
-        owner.AddSuperMeter(0.5f);
-        owner.AddAssistHit();
+        // Si el rival lo esquivó con el dash hacia atrás, el golpe
+        // no conectó: no llena súper ni asistencia.
+        if (result != FighterController.HitResult.Evaded &&
+            result != FighterController.HitResult.None)
+        {
+            owner.AddSuperMeter(0.5f);
+            owner.AddAssistHit();
+        }
     }
 }

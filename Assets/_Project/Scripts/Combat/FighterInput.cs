@@ -22,6 +22,12 @@ public class FighterInput
 {
     public bool isPlayerOne;
 
+    // Doble toque A/D (o stick/cruceta): se detecta el instante
+    // en que la dirección se presiona, no mientras se sostiene.
+    private int prevPadSign;
+    private int lastTapFrame = -1;
+    private int lastTapDirection;
+
     public FighterInput(bool playerOne)
     {
         isPlayerOne = playerOne;
@@ -49,6 +55,42 @@ public class FighterInput
         if (Input.GetKey(KeyCode.RightArrow)) p2Move += 1f;
         if (Mathf.Abs(p2Move) > 0f) return p2Move;
         try { return Input.GetAxisRaw("Horizontal_P2"); } catch { return 0f; }
+    }
+
+    // Devuelve true solo en el frame en que A/D (o la dirección
+    // del mando) se presiona. direction vale -1 izquierda, 1 derecha.
+    // FighterController lo llama una vez por frame y ahí decide si
+    // fue doble toque hacia el rival (correr) o hacia atrás (dash).
+    public bool GetMoveTapDown(out int direction)
+    {
+        if (lastTapFrame == Time.frameCount)
+        {
+            direction = lastTapDirection;
+            return direction != 0;
+        }
+        lastTapFrame = Time.frameCount;
+        lastTapDirection = 0;
+
+        bool leftDown = isPlayerOne
+            ? Input.GetKeyDown(KeyCode.A)
+            : Input.GetKeyDown(KeyCode.LeftArrow);
+        bool rightDown = isPlayerOne
+            ? Input.GetKeyDown(KeyCode.D)
+            : Input.GetKeyDown(KeyCode.RightArrow);
+        if (leftDown && !rightDown) lastTapDirection = -1;
+        else if (rightDown && !leftDown) lastTapDirection = 1;
+
+        // Mando: el toque es cruzar el umbral desde el centro.
+        // Se exige soltar (volver cerca del centro) entre toques,
+        // para que sostener el stick no cuente como doble toque.
+        float padMove = GetPadMove();
+        int padSign = padMove > 0.55f ? 1 : padMove < -0.55f ? -1 : 0;
+        if (padSign != 0 && prevPadSign == 0 && lastTapDirection == 0)
+            lastTapDirection = padSign;
+        prevPadSign = Mathf.Abs(padMove) > 0.35f ? padSign : 0;
+
+        direction = lastTapDirection;
+        return direction != 0;
     }
 
     // Input.GetButtonDown tira ArgumentException si el eje no existe

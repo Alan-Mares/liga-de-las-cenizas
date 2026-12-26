@@ -762,7 +762,7 @@ public static class SetupLigaDeLasCenizas
             new Vector2(0f, 80f), new Vector2(600f, 100f));
         koText.gameObject.SetActive(false);
         CreateText(canvas.transform, "HintText",
-            "P1: A/D moverse - W saltar - S agacharse - J puño - U patada - I Advance Strike - K activar apoyo - P poder - L Asistencia - ESC pausa", 20,
+            "P1: A/D caminar - doble toque hacia el rival correr - doble toque atrás dash - W saltar - S agacharse - J puño - U patada - I Advance Strike - K activar apoyo - P poder - L Asistencia - ESC pausa", 20,
             new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
             new Vector2(0f, 25f), new Vector2(1300f, 28f));
 
