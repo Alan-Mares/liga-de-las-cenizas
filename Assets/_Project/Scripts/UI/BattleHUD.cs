@@ -206,7 +206,9 @@ public class BattleHUD : MonoBehaviour
             nrt.sizeDelta = new Vector2(0f, 22f);
             var nameText = nameGO.GetComponent<TextMeshProUGUI>();
             nameText.text = (isNext && isP1 ? "APOYO " : "") + data.displayName;
-            nameText.fontSize = 15f;
+            nameText.fontSize = 13f;
+            nameText.enableWordWrapping = false;
+            nameText.overflowMode = TextOverflowModes.Overflow;
             nameText.alignment = TextAlignmentOptions.Center;
             nameText.color = isNext && isP1
                 ? new Color(0.1f, 0.05f, 0f) : Color.white;

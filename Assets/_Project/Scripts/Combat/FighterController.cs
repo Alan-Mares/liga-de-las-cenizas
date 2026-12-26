@@ -114,6 +114,8 @@ public class FighterController : MonoBehaviour
     private float lastAnimSpeed = -1f;
     private bool lastAnimGrounded;
     private bool lastAnimCrouching;
+    private bool crouchPoseSent;
+    private bool crouchWarned;
 
     FighterController Foe()
     {
@@ -540,14 +542,36 @@ public class FighterController : MonoBehaviour
             // transición a Crouch (Setup viejo), se entra al estado
             // a mano para que S siempre agache de verdad.
             var animState = animator.GetCurrentAnimatorStateInfo(0);
-            if (isCrouching && !animState.IsName("Crouch")
+            bool hasCrouch = animator.HasState(
+                0, Animator.StringToHash("Crouch"));
+            if (isCrouching && !crouchPoseSent
+                && !animState.IsName("Crouch")
                 && !animState.IsName("CrouchAttack")
-                && !animState.IsName("CrouchKick")
-                && animator.HasState(0, Animator.StringToHash("Crouch")))
-                animator.CrossFade("Crouch", 0.05f);
-            else if (!isCrouching && animState.IsName("Crouch")
-                && animator.HasState(0, Animator.StringToHash("Idle")))
-                animator.CrossFade("Idle", 0.05f);
+                && !animState.IsName("CrouchKick"))
+            {
+                if (hasCrouch)
+                {
+                    // Una sola vez por presionada: repetir CrossFade
+                    // cada frame reinicia la transición y nunca llega.
+                    animator.CrossFade("Crouch", 0.05f);
+                    crouchPoseSent = true;
+                }
+                else if (!crouchWarned)
+                {
+                    crouchWarned = true;
+                    Debug.LogWarning("[Liga] Sin estado Crouch: extrae "
+                        + "el zip en Assets/_Project y corre Setup "
+                        + "Animaciones sin Play.");
+                }
+            }
+            if (!isCrouching)
+            {
+                crouchPoseSent = false;
+                if (animState.IsName("Crouch")
+                    && !animator.IsInTransition(0)
+                    && animator.HasState(0, Animator.StringToHash("Idle")))
+                    animator.CrossFade("Idle", 0.05f);
+            }
         }
 
         // Humano: salto, puño, patada, súper y asistencia.
