@@ -536,6 +536,18 @@ public class FighterController : MonoBehaviour
                 animator.SetBool("IsCrouching", isCrouching);
                 lastAnimCrouching = isCrouching;
             }
+            // Respaldo directo: si el controlador no trae la
+            // transición a Crouch (Setup viejo), se entra al estado
+            // a mano para que S siempre agache de verdad.
+            var animState = animator.GetCurrentAnimatorStateInfo(0);
+            if (isCrouching && !animState.IsName("Crouch")
+                && !animState.IsName("CrouchAttack")
+                && !animState.IsName("CrouchKick")
+                && animator.HasState(0, Animator.StringToHash("Crouch")))
+                animator.CrossFade("Crouch", 0.05f);
+            else if (!isCrouching && animState.IsName("Crouch")
+                && animator.HasState(0, Animator.StringToHash("Idle")))
+                animator.CrossFade("Idle", 0.05f);
         }
 
         // Humano: salto, puño, patada, súper y asistencia.

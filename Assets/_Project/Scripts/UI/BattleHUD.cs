@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -71,7 +72,8 @@ public class BattleHUD : MonoBehaviour
             ashBarP1.value = fighter.ashMeter / 100f;
     }
 
-    public void UpdateAssist(FighterController fighter, FighterData nextAssist = null)
+    public void UpdateAssist(FighterController fighter, FighterData nextAssist = null,
+        float cooldownRemaining = 0f)
     {
         if (fighter == null) return;
 
@@ -85,7 +87,10 @@ public class BattleHUD : MonoBehaviour
         string label = hasAssist
             ? "Apoyo " + nextAssist.displayName + " " +
               new string('●', fighter.assistCharges) +
-              new string('○', 3 - fighter.assistCharges)
+              new string('○', 3 - fighter.assistCharges) +
+              (cooldownRemaining > 0f
+                  ? $" (espera {Mathf.CeilToInt(cooldownRemaining)} s)"
+                  : "")
             : "Apoyo: ninguno (último)";
 
         if (assistTextP1 != null &&
@@ -119,6 +124,93 @@ public class BattleHUD : MonoBehaviour
         {
             roundText.text = "ROUND " + round;
             lastRound = round;
+        }
+    }
+
+    // --- Cola del equipo bajo la barra de vida ---
+    // Cara y nombre de los que aun no pelean, en orden. El
+    // primero del jugador lleva marco dorado: es el apoyo y el
+    // siguiente en entrar.
+    private readonly List<GameObject> queueSlotsP1 = new List<GameObject>();
+    private readonly List<GameObject> queueSlotsP2 = new List<GameObject>();
+    private string lastQueueKey;
+
+    public void SetTeamQueue(List<FighterData> restP1, List<FighterData> restP2)
+    {
+        string key = QueueKey(restP1) + "|" + QueueKey(restP2);
+        if (key == lastQueueKey) return;
+        lastQueueKey = key;
+        BuildQueue(queueSlotsP1, restP1, true);
+        BuildQueue(queueSlotsP2, restP2, false);
+    }
+
+    private static string QueueKey(List<FighterData> rest)
+    {
+        if (rest == null) return "";
+        var names = new List<string>();
+        foreach (var f in rest) names.Add(f != null ? f.fighterId : "?");
+        return string.Join(",", names);
+    }
+
+    private void BuildQueue(List<GameObject> slots, List<FighterData> rest, bool isP1)
+    {
+        foreach (var go in slots) if (go != null) Destroy(go);
+        slots.Clear();
+        if (rest == null || rest.Count == 0) return;
+        var canvas = GetComponentInParent<Canvas>();
+        if (canvas == null) canvas = FindAnyObjectByType<Canvas>();
+        if (canvas == null) return;
+
+        for (int i = 0; i < rest.Count; i++)
+        {
+            var data = rest[i];
+            bool isNext = i == 0;
+            var slot = new GameObject(
+                (isP1 ? "QueueP1_" : "QueueP2_") + i,
+                typeof(RectTransform), typeof(Image));
+            slot.transform.SetParent(canvas.transform, false);
+            var rt = slot.GetComponent<RectTransform>();
+            // Bajo la barra de vida: P1 a la izquierda, P2 a la derecha.
+            rt.anchorMin = rt.anchorMax = isP1
+                ? new Vector2(0f, 1f) : new Vector2(1f, 1f);
+            rt.pivot = isP1 ? new Vector2(0f, 1f) : new Vector2(1f, 1f);
+            float x = isP1 ? 24f + i * 92f : -24f - i * 92f;
+            rt.anchoredPosition = new Vector2(x, -118f);
+            rt.sizeDelta = new Vector2(84f, 84f);
+            var frame = slot.GetComponent<Image>();
+            frame.color = isNext && isP1
+                ? new Color(1f, 0.78f, 0.25f, 0.95f)
+                : new Color(0.08f, 0.06f, 0.08f, 0.75f);
+
+            var faceGO = new GameObject("Face",
+                typeof(RectTransform), typeof(Image));
+            faceGO.transform.SetParent(slot.transform, false);
+            var frt = faceGO.GetComponent<RectTransform>();
+            frt.anchorMin = Vector2.zero; frt.anchorMax = Vector2.one;
+            frt.offsetMin = new Vector2(4f, 22f);
+            frt.offsetMax = new Vector2(-4f, -4f);
+            var face = faceGO.GetComponent<Image>();
+            face.sprite = data.portrait;
+            face.preserveAspect = true;
+            face.color = data.portrait != null
+                ? Color.white : data.elementColor;
+
+            var nameGO = new GameObject("Name",
+                typeof(RectTransform), typeof(TextMeshProUGUI));
+            nameGO.transform.SetParent(slot.transform, false);
+            var nrt = nameGO.GetComponent<RectTransform>();
+            nrt.anchorMin = new Vector2(0f, 0f);
+            nrt.anchorMax = new Vector2(1f, 0f);
+            nrt.pivot = new Vector2(0.5f, 0f);
+            nrt.anchoredPosition = Vector2.zero;
+            nrt.sizeDelta = new Vector2(0f, 22f);
+            var nameText = nameGO.GetComponent<TextMeshProUGUI>();
+            nameText.text = (isNext && isP1 ? "APOYO " : "") + data.displayName;
+            nameText.fontSize = 15f;
+            nameText.alignment = TextAlignmentOptions.Center;
+            nameText.color = isNext && isP1
+                ? new Color(0.1f, 0.05f, 0f) : Color.white;
+            slots.Add(slot);
         }
     }
 }

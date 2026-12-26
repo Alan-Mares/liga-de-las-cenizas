@@ -39,6 +39,11 @@ public class BattleManager : MonoBehaviour
 
     private int playerIndex;
     private int enemyIndex;
+    // El compañero solo puede salir una vez cada 10 segundos:
+    // sin esto salía dos o tres veces seguidas y al mismo tiempo.
+    private float nextAssistTime;
+    public float AssistCooldownRemaining =>
+        Mathf.Max(0f, nextAssistTime - Time.time);
 
     void Start()
     {
@@ -57,6 +62,7 @@ public class BattleManager : MonoBehaviour
     {
         battleOver = false;
         assistUsed = false;
+        nextAssistTime = 0f;
         playerIndex = 0;
         enemyIndex = 0;
         round = 1;
@@ -160,6 +166,18 @@ public class BattleManager : MonoBehaviour
     public bool HasNextAssist()
     {
         return NextAssistData() != null;
+    }
+
+    // Los que aun no pelean, en orden de entrada. El primero de
+    // la lista del jugador es el compañero de apoyo.
+    public List<FighterData> RemainingTeam(bool isPlayer)
+    {
+        var team = isPlayer ? playerTeam : enemyTeam;
+        int index = isPlayer ? playerIndex : enemyIndex;
+        var rest = new List<FighterData>();
+        for (int i = index + 1; i < team.Count; i++)
+            if (team[i] != null) rest.Add(team[i]);
+        return rest;
     }
 
     // Entrada de cada round: el texto en pantalla y la pausa
@@ -364,7 +382,9 @@ public class BattleManager : MonoBehaviour
         {
             hud.UpdateFighter(currentP1, true);
             hud.UpdateFighter(currentP2, false);
-            hud.UpdateAssist(currentP1, NextAssistData());
+            hud.UpdateAssist(currentP1, NextAssistData(),
+                AssistCooldownRemaining);
+            hud.SetTeamQueue(RemainingTeam(true), RemainingTeam(false));
             hud.SetTeamSuperAvailable(hasTeamSuper && currentP1.superBars >= 3);
         }
 
@@ -494,6 +514,14 @@ public class BattleManager : MonoBehaviour
             Debug.Log("Sin asistencias. Pega 6 veces al rival para cargar una (barra azul).");
             return;
         }
+
+        // Una sola salida cada 10 segundos, aunque queden cargas.
+        if (Time.time < nextAssistTime)
+        {
+            Debug.Log($"Apoyo en espera: {AssistCooldownRemaining:0} s.");
+            return;
+        }
+        nextAssistTime = Time.time + 10f;
 
         currentP1.assistCharges--;
         StartCoroutine(AssistCoroutine(assistData));
