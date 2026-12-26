@@ -493,11 +493,13 @@ public class FighterController : MonoBehaviour
             currentZ, -leanDirection * leanDegrees, Time.deltaTime * 12f));
 
         var sc = transform.localScale;
-        float targetY = (isCrouching ? 0.65f : 1f) * squashY * (1f + bob);
+        // Agacharse ya no aplasta la imagen: la pose viene dibujada
+        // en la hoja Crouch. Solo queda el squash de aterrizaje.
+        float targetY = squashY * (1f + bob);
         if (Mathf.Abs(sc.y - targetY) > 0.002f)
             transform.localScale = new Vector3(sc.x, targetY, sc.z);
         if (groundCheck != null)
-            groundCheck.localPosition = new Vector3(0f, isCrouching ? -1.46f : -0.95f, 0f);
+            groundCheck.localPosition = new Vector3(0f, -0.95f, 0f);
 
         AutoFace();
 

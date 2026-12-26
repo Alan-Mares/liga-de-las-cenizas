@@ -36,7 +36,7 @@ Jugador 1:
 - **Doble toque A o D hacia atrás**: dash de esquive, un pequeño salto hacia atrás con unos instantes de invulnerabilidad al inicio. En ese momento no cubre: esquiva. Sostener hacia atrás una sola vez sigue cubriendo como siempre.
 - El doble toque **no funciona saltando ni agachado**: solo de pie en el suelo.
 - **W**: saltar; se puede hacer doble salto.
-- **S**: agacharse.
+- **S**: agacharse con pose dibujada (rodillas dobladas), ya no se aplasta la imagen. **S + J**: puño bajo. **S + U**: barrida con la pierna pegada al suelo.
 - **S + dirección contraria al rival**: cubrirse agachado. Por ejemplo, si el rival está a la derecha, es **S + A**; si está a la izquierda, es **S + D**.
 - **Dirección contraria al rival**: cubrirse de pie.
 - **J**: puño.

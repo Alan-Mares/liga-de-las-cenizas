@@ -715,39 +715,39 @@ public static class SetupLigaDeLasCenizas
             "Assets/_Project/UI/ui_healthbar_bg.png",
             "Assets/_Project/UI/ui_healthbar_fill.png",
             new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(230f, -45f), new Vector2(420f, 32f),
+            new Vector2(240f, -48f), new Vector2(440f, 40f),
             0f, 1000f, 1000f);
         Slider healthP2 = CreateSlider(canvas.transform, "HealthBarP2",
             "Assets/_Project/UI/ui_healthbar_bg.png",
             "Assets/_Project/UI/ui_healthbar_fill.png",
             new Vector2(1f, 1f), new Vector2(1f, 1f),
-            new Vector2(-230f, -45f), new Vector2(420f, 32f),
+            new Vector2(-240f, -48f), new Vector2(440f, 40f),
             0f, 1000f, 1000f);
         TextMeshProUGUI superP1 = CreateText(canvas.transform, "SuperBarsP1", "○○○", 24,
             new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(230f, -85f), new Vector2(200f, 30f),
+            new Vector2(240f, -92f), new Vector2(200f, 30f),
             TextAlignmentOptions.Left);
         TextMeshProUGUI superP2 = CreateText(canvas.transform, "SuperBarsP2", "○○○", 24,
             new Vector2(1f, 1f), new Vector2(1f, 1f),
-            new Vector2(-230f, -85f), new Vector2(200f, 30f),
+            new Vector2(-240f, -92f), new Vector2(200f, 30f),
             TextAlignmentOptions.Right);
         Slider ashP1 = CreateSlider(canvas.transform, "AshBarP1",
             "Assets/_Project/UI/ui_ashbar_bg.png",
             "Assets/_Project/UI/ui_ashbar_fill.png",
             new Vector2(0f, 0f), new Vector2(0f, 0f),
-            new Vector2(230f, 45f), new Vector2(320f, 22f),
+            new Vector2(240f, 62f), new Vector2(340f, 24f),
             0f, 1f, 0f);
         // La barra de abajo es la azul de asistencia: 6 golpes = 1 carga.
         var ashFill = ashP1.fillRect != null ? ashP1.fillRect.GetComponent<UnityEngine.UI.Image>() : null;
         if (ashFill != null) ashFill.color = new Color(0.2f, 0.5f, 1f, 1f);
         TextMeshProUGUI assistTextP1 = CreateText(canvas.transform, "AssistTextP1", "Asistencia ●○○", 20,
             new Vector2(0f, 0f), new Vector2(0f, 0f),
-            new Vector2(230f, 75f), new Vector2(320f, 28f),
+            new Vector2(240f, 94f), new Vector2(340f, 28f),
             TextAlignmentOptions.Left);
         Image teamSuperIcon = CreateImage(canvas.transform, "TeamSuperIcon",
             "Assets/_Project/UI/ui_perk_super.png",
             new Vector2(0f, 0f), new Vector2(0f, 0f),
-            new Vector2(70f, 45f), new Vector2(64f, 64f));
+            new Vector2(70f, 62f), new Vector2(64f, 64f));
         teamSuperIcon.preserveAspect = true;
         teamSuperIcon.gameObject.SetActive(false);
         TextMeshProUGUI timerText = CreateText(canvas.transform, "TimerText", "99", 36,
@@ -762,9 +762,9 @@ public static class SetupLigaDeLasCenizas
             new Vector2(0f, 80f), new Vector2(600f, 100f));
         koText.gameObject.SetActive(false);
         CreateText(canvas.transform, "HintText",
-            "P1: A/D caminar - doble toque hacia el rival correr - doble toque atrás dash - W saltar - S agacharse - J puño - U patada - I Advance Strike - K activar apoyo - P poder - L Asistencia - ESC pausa", 20,
+            "A/D caminar · doble toque correr/dash · W saltar · S agacharse · J puño · U patada · I Advance Strike · K apoyo · P poder · L asistencia · ESC pausa", 16,
             new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-            new Vector2(0f, 25f), new Vector2(1300f, 28f));
+            new Vector2(0f, 16f), new Vector2(1500f, 22f));
 
         // BattleHUD existe con sus barras asignadas, pero BattleManager
         // no lo referencia en el código actual: el HUD no se actualiza

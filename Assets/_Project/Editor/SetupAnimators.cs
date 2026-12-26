@@ -51,6 +51,11 @@ public static class SetupAnimators
         ("_super_sheet",       "TeamSuper",   12, false),
         ("_special_sheet",     "AssistAttack",12, false),
         ("_victory_sheet",     "Victory",     8,  false),
+        // Agachado real: pose dibujada con rodillas dobladas, ya no
+        // se aplasta la imagen con scaleY.
+        ("_crouch_sheet",        "Crouch",       6,  true),
+        ("_crouch_attack_sheet", "CrouchAttack", 12, false),
+        ("_crouch_kick_sheet",   "CrouchKick",   10, false),
     };
 
     [MenuItem("Liga de las Cenizas/Setup Animaciones")]
@@ -167,6 +172,13 @@ public static class SetupAnimators
             importer.spritePixelsPerUnit = 32f;
             importer.SaveAndReimport();
         }
+        // Suavizado bilinear: el luchador se ve pintado y no con el
+        // pixel duro de antes al escalar en pantalla.
+        if (importer.filterMode != FilterMode.Bilinear)
+        {
+            importer.filterMode = FilterMode.Bilinear;
+            importer.SaveAndReimport();
+        }
 
         var factory = new SpriteDataProviderFactories();
         var provider = factory.GetSpriteEditorDataProviderFromObject(importer);
@@ -232,9 +244,9 @@ public static class SetupAnimators
             kickSt.motion = lightClip;
             states["Kick"] = kickSt;
         }
-        // Ataques agachados y en el aire: reutilizan puño/patada.
-        // El código ya baja la altura al agacharse, así se ve el
-        // golpe agachado, y en el aire se ve el golpe aéreo.
+        // Ataques en el aire reutilizan puño/patada. Los agachados
+        // ya tienen hoja propia (puño bajo y barrida); solo caen al
+        // clip de pie si falta la hoja.
         if (clips.TryGetValue("LightAttack", out var la))
         {
             if (!states.ContainsKey("CrouchAttack")) { var s = sm.AddState("CrouchAttack"); s.motion = la; states["CrouchAttack"] = s; }
@@ -260,6 +272,26 @@ public static class SetupAnimators
             var toIdle = sWalk.AddTransition(sIdle);
             toIdle.AddCondition(AnimatorConditionMode.Less, 0.01f, "Speed");
             toIdle.hasExitTime = false;
+        }
+
+        // Idle/Walk <-> Crouch según IsCrouching en el suelo: la
+        // pose agachada es dibujada, sin aplastar la imagen.
+        if (states.TryGetValue("Crouch", out var sCrouch))
+        {
+            foreach (string fromName in new[] { "Idle", "Walk" })
+            {
+                if (!states.TryGetValue(fromName, out var from)) continue;
+                var toCrouch = from.AddTransition(sCrouch);
+                toCrouch.AddCondition(AnimatorConditionMode.If, 0f, "IsCrouching");
+                toCrouch.AddCondition(AnimatorConditionMode.If, 0f, "IsGrounded");
+                toCrouch.hasExitTime = false;
+            }
+            if (states.TryGetValue("Idle", out var sIdle3))
+            {
+                var stand = sCrouch.AddTransition(sIdle3);
+                stand.AddCondition(AnimatorConditionMode.IfNot, 0f, "IsCrouching");
+                stand.hasExitTime = false;
+            }
         }
 
         // Triggers desde Any State; al terminar vuelven a Idle.
