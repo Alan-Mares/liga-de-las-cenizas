@@ -74,3 +74,27 @@ anteriores, en mayor resolución, para que las escenas ya creadas los usen
 al reemplazar los archivos, sin correr Setup. La imagen de ForgeGUI queda
 solo como referencia de estilo (`forgegui_ui_set_prueba.png`, con marca de
 agua, no usar en el juego). Créditos ForgeGUI restantes: 7,751.
+
+## Generaciones realistas (2026-12-26)
+
+El usuario pidio usar ForgeGUI para imagenes mas realistas porque los
+luchadores casi no tienen ojos. Saldo 7,751 -> 2,041 tras 3
+generaciones: lamina de retratos 1,632 (salio foto grupal estilo
+bloque, no recortable, guardada como referencia en
+Portraits/forgegui_grupo_referencia.png), arena realista 2,142
+(Backgrounds/bg_arena_realista.png), menu realista 1,936
+(Backgrounds/bg_menu_realista.png). Las tres traen marca de agua
+"Made with" abajo a la derecha en el plan gratis. Publicacion
+automatica verificada apagada. Alternativas gratis investigadas por
+si se acaban los creditos: PixelLab, Scenario (50/dia), Leonardo
+(150 tokens/dia), SpriteGen, SEELE AI.
+
+Segunda lamina de retratos ForgeGUI: tambien foto grupal estilo
+bloque con texto FIGHTERS, costo 1,641, saldo final 400 creditos.
+SEELE AI: cuenta gratis creada, 360 Koins, arena generada por 16
+Koins pero descarga bloqueada en Free (exige Standard $20/mes), no
+se pago; saldo 344 Koins. Leonardo.Ai: cuenta gratis con Google,
+150 tokens diarios, arena y menu realistas 2720x1536 sin marca de
+agua, 20 tokens cada una, saldo 110. Instaladas como
+Backgrounds/bg_arena_realista.png y bg_menu_realista.png (1920x1080)
+y Setup las usa en Battle, MainMenu y Loading.

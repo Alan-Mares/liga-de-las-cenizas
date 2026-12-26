@@ -420,7 +420,7 @@ public static class SetupLigaDeLasCenizas
         Canvas canvas = CreateCanvas("Canvas");
         CreateEventSystem();
         CreateFullscreenImage(canvas.transform, "Background",
-            "Assets/_Project/Backgrounds/bg_mainmenu.png");
+            "Assets/_Project/Backgrounds/bg_menu_realista.png");
         CreateText(canvas.transform, "Title", "LIGA DE LAS CENIZAS", 64,
             new Vector2(0f, 1f), new Vector2(1f, 1f),
             new Vector2(0f, -100f), new Vector2(1400f, 90f));
@@ -460,7 +460,7 @@ public static class SetupLigaDeLasCenizas
         Canvas canvas = CreateCanvas("Canvas");
         CreateEventSystem();
         CreateFullscreenImage(canvas.transform, "Background",
-            "Assets/_Project/Backgrounds/bg_mainmenu.png");
+            "Assets/_Project/Backgrounds/bg_menu_realista.png");
         CreateText(canvas.transform, "Title", "LIGA DE LAS CENIZAS", 56,
             new Vector2(0f, 1f), new Vector2(1f, 1f),
             new Vector2(0f, -100f), new Vector2(1200f, 80f));
@@ -670,7 +670,7 @@ public static class SetupLigaDeLasCenizas
         // Fondo de la arena (SpriteRenderer, detrás de los luchadores).
         GameObject bgGO = new GameObject("Background");
         SpriteRenderer bgSR = bgGO.AddComponent<SpriteRenderer>();
-        bgSR.sprite = LoadSprite("Assets/_Project/Backgrounds/bg_arena_dia.png");
+        bgSR.sprite = LoadSprite("Assets/_Project/Backgrounds/bg_arena_realista.png");
         bgSR.sortingOrder = -10;
         bgGO.transform.position = new Vector3(0f, 0f, 10f);
 
