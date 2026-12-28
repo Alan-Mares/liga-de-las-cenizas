@@ -114,6 +114,9 @@ public class FighterController : MonoBehaviour
     private float lastAnimSpeed = -1f;
     private bool lastAnimGrounded;
     private bool lastAnimCrouching;
+    private SpriteRenderer spriteRenderer;
+    private float coyoteTimer;
+    private float jumpBufferTimer;
     private bool crouchPoseSent;
     private bool crouchWarned;
 
@@ -153,6 +156,7 @@ public class FighterController : MonoBehaviour
         // (el setup no las guardó), se resuelven solas en runtime.
         if (rb == null) rb = GetComponent<Rigidbody2D>();
         if (animator == null) animator = GetComponent<Animator>();
+        if (spriteRenderer == null) spriteRenderer = GetComponent<SpriteRenderer>();
         if (groundCheck == null)
         {
             var gc = transform.Find("GroundCheck");
@@ -238,9 +242,7 @@ public class FighterController : MonoBehaviour
         lastAnimCrouching = false;
 
         facingRight = faceRight;
-        var scale = transform.localScale;
-        float scaleX = Mathf.Abs(scale.x) > 0.01f ? Mathf.Abs(scale.x) : 1f;
-        transform.localScale = new Vector3(faceRight ? scaleX : -scaleX, 1f, scale.z);
+        ApplyFacing();
         if (groundCheck != null)
             groundCheck.localPosition = new Vector3(0f, -0.95f, 0f);
 
@@ -348,8 +350,11 @@ public class FighterController : MonoBehaviour
         if (isGrounded)
         {
             jumpCount = 0;
+            coyoteTimer = 0.1f;
             if (backdashTimer <= 0f) backdashAirborne = false;
         }
+        else coyoteTimer -= Time.deltaTime;
+        jumpBufferTimer -= Time.deltaTime;
 
         // Aterrizaje: el cuerpo se aplasta un momento y vuelve,
         // como en los juegos de pelea con squash & stretch.
@@ -579,8 +584,17 @@ public class FighterController : MonoBehaviour
         // recuperación del esquive, como en KOF.
         if (!useAI && backdashTimer <= 0f)
         {
-            if (input.GetJumpDown() && jumpCount < MaxJumps && !isAttacking && !isCrouching)
+            // Salto fluido: GroundCheck manda. El primer salto solo
+            // sale en el suelo (con 0.1 s de gracia al salir de una
+            // orilla), el segundo es el doble salto y no hay tercero
+            // en el aire. Si aprietas W justo antes de caer, el
+            // salto se guarda 0.12 s y sale al tocar el suelo.
+            if (input.GetJumpDown()) jumpBufferTimer = 0.12f;
+            if (jumpBufferTimer > 0f && !isAttacking && !isCrouching
+                && ((jumpCount == 0 && (isGrounded || coyoteTimer > 0f))
+                    || (jumpCount == 1 && !isGrounded)))
             {
+                jumpBufferTimer = 0f;
                 Jump();
             }
 
@@ -849,7 +863,11 @@ public class FighterController : MonoBehaviour
         var hitboxGO = GetComponentInChildren<HitboxManager>();
         if (hitboxGO != null)
         {
-            hitboxGO.transform.localPosition = hitboxPos;
+            // Con Flip X la escala ya no voltea a los hijos: la
+            // hitbox se pone hacia donde mira el luchador a mano.
+            hitboxGO.transform.localPosition = new Vector3(
+                Mathf.Abs(hitboxPos.x) * (facingRight ? 1f : -1f),
+                hitboxPos.y, hitboxPos.z);
             var col = hitboxGO.GetComponent<BoxCollider2D>();
             if (col != null) col.size = new Vector2(1.4f, 0.8f);
             hitboxGO.EnableHitbox(damage, isKick);
@@ -885,24 +903,33 @@ public class FighterController : MonoBehaviour
         if (HasAnimator() && HasTrigger("Jump")) animator.SetTrigger("Jump");
     }
 
-    // Gira automáticamente hacia el oponente, estilo KOF
+    // Gira automáticamente hacia el oponente, estilo KOF, con
+    // Flip X del Sprite Renderer: voltear con escala negativa
+    // también volteaba hitbox, GroundCheck y la inclinación al
+    // correr, y eso se veía tieso. Solo en el suelo y sin atacar,
+    // con una zona muerta chica para que no parpadee al cruzarse.
     void AutoFace()
     {
-        if (opponent == null || isAttacking) return;
-
-        bool shouldFaceRight = opponent.position.x > transform.position.x;
+        if (opponent == null || isAttacking || !isGrounded) return;
+        float dx = opponent.position.x - transform.position.x;
+        if (Mathf.Abs(dx) < 0.05f) return;
+        bool shouldFaceRight = dx > 0f;
         if (shouldFaceRight != facingRight)
         {
-            Flip();
+            facingRight = shouldFaceRight;
+            ApplyFacing();
         }
     }
 
-    void Flip()
+    void ApplyFacing()
     {
-        facingRight = !facingRight;
-        Vector3 scale = transform.localScale;
-        scale.x *= -1;
-        transform.localScale = scale;
+        if (spriteRenderer == null)
+            spriteRenderer = GetComponent<SpriteRenderer>();
+        if (spriteRenderer != null)
+            spriteRenderer.flipX = !facingRight;
+        var scale = transform.localScale;
+        float scaleX = Mathf.Abs(scale.x) > 0.01f ? Mathf.Abs(scale.x) : 1f;
+        transform.localScale = new Vector3(scaleX, scale.y, scale.z);
     }
 
     // Advance Strike (KOF XV): cuesta media barra de súper, absorbe
