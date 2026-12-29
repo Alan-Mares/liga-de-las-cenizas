@@ -128,6 +128,10 @@ public class FighterController : MonoBehaviour
     private readonly System.Collections.Generic.List<(string btn, float time)>
         comboHistory = new System.Collections.Generic.List<(string, float)>();
     private bool comboRunning;
+    // Modo Definitiva estilo KOF 97: P con la barra llena lo
+    // activa, el luchador brilla rojo y el rival se da cuenta.
+    private float maxModeUntil;
+    public bool MaxModeActive => Time.time < maxModeUntil;
     private bool crouchPoseSent;
     private bool crouchWarned;
 
@@ -521,6 +525,16 @@ public class FighterController : MonoBehaviour
 
         AutoFace();
 
+        // Aura roja pulsante del Modo Definitiva, para que el
+        // rival vea que viene el combo fuerte.
+        if (spriteRenderer != null)
+        {
+            spriteRenderer.color = MaxModeActive
+                ? Color.Lerp(Color.white, new Color(1f, 0.35f, 0.3f),
+                    0.5f + 0.5f * Mathf.Sin(Time.time * 14f))
+                : Color.white;
+        }
+
         if (HasAnimator())
         {
             // Solo se escriben los parámetros cuando cambian:
@@ -641,12 +655,12 @@ public class FighterController : MonoBehaviour
                 TryActivateAssist();
             }
 
-            // Definitiva con P: la barra bajo la vida se llena
-            // pegando y con poderes; llena (3 barras) y con
-            // palanca D-S-A o A-S-D antes de P, sale la definitiva.
+            // P es el activador estilo KOF 97: con la barra llena
+            // enciende el Modo Definitiva. Ya encendido, la
+            // definitiva sale con palanca D-S-A + I.
             if (input.GetSuperDown())
             {
-                TryUltimate(HasMotionInput());
+                ActivateMaxMode();
             }
 
             // Asistencia (L): nadie la llamaba, por eso no hacía nada.
@@ -1001,8 +1015,10 @@ public class FighterController : MonoBehaviour
                 if (foe == null || foe.currentHealth <= 0) break;
                 string trig = i % 2 == 0 ? "LightAttack" : "Kick";
                 if (HasAnimator() && HasTrigger(trig)) animator.SetTrigger(trig);
-                var result = foe.TakeDamage(
-                    damage + (data != null ? data.fuerza * 2 : 0), transform);
+                int comboDamage = damage
+                    + (data != null ? data.fuerza * 2 : 0);
+                if (MaxModeActive) comboDamage = Mathf.RoundToInt(comboDamage * 1.5f);
+                var result = foe.TakeDamage(comboDamage, transform);
                 if (result == HitResult.Hit)
                 {
                     FighterSounds.PlayPunchHit();
@@ -1049,6 +1065,11 @@ public class FighterController : MonoBehaviour
     // palanca pega más fuerte y viaja más rápido.
     public void TrySpecialAbility(bool motionVersion)
     {
+        if (MaxModeActive && motionVersion)
+        {
+            TryUltimate(true);
+            return;
+        }
         if (isAttacking || Time.time < specialCooldownUntil) return;
         specialCooldownUntil = Time.time + 1.5f;
         motionHistory.Clear();
@@ -1168,14 +1189,47 @@ public class FighterController : MonoBehaviour
     }
 
 
+
+    // Activador estilo KOF 97: P con la barra llena enciende el
+    // Modo Definitiva 12 segundos. El rival se da cuenta: el bot
+    // se cubre o retrocede al verlo, como un jugador real.
+    public void ActivateMaxMode()
+    {
+        if (MaxModeActive) return;
+        if (superBars < 3)
+        {
+            Debug.Log($"Modo Definitiva: llena la barra pegando ({superBars}/3) y aprieta P.");
+            return;
+        }
+        superBars = 0;
+        superMeter = 0f;
+        maxModeUntil = Time.time + 12f;
+        FighterSounds.PlayShout(data, 0.8f);
+        FighterSounds.PlayElementPower(data != null ? data.element : null);
+        var bm = FindAnyObjectByType<BattleManager>();
+        if (bm != null) bm.HitStop(0.25f);
+        var foe = Foe();
+        if (foe != null) foe.NoticeMaxMode();
+        Debug.Log($"{data.displayName} activa MODO DEFINITIVA. "
+            + "Combos mas fuertes; D-S-A + I para la definitiva.");
+    }
+
+    // El rival noto el Modo Definitiva: se cubre un rato.
+    public void NoticeMaxMode()
+    {
+        if (!useAI) return;
+        aiBlockTimer = 1.2f;
+        aiCooldown = Mathf.Max(aiCooldown, 0.8f);
+    }
+
     // Definitiva: barra llena (3) + palanca + P. Baja poco menos
     // de la mitad de la vida, no toda, para que no esté rota.
     public void TryUltimate(bool motionDone)
     {
         if (isAttacking) return;
-        if (superBars < 3)
+        if (!MaxModeActive && superBars < 3)
         {
-            Debug.Log($"Definitiva: llena la barra pegando ({superBars}/3).");
+            Debug.Log($"Definitiva: llena la barra, aprieta P y luego D-S-A + I.");
             return;
         }
         if (!motionDone)
@@ -1185,6 +1239,7 @@ public class FighterController : MonoBehaviour
         }
         superBars = 0;
         superMeter = 0f;
+        maxModeUntil = 0f;
         motionHistory.Clear();
         isRunning = false;
         FighterSounds.PlayShout(data, 0.7f);
