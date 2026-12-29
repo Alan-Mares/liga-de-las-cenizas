@@ -117,6 +117,12 @@ public class FighterController : MonoBehaviour
     private SpriteRenderer spriteRenderer;
     private float coyoteTimer;
     private float jumpBufferTimer;
+    // Movimiento de palanca: 1 adelante, 2 abajo, 3 atrás,
+    // relativo a donde mira. Con D-S-A (o A-S-D) + I sale la
+    // habilidad especial sin gastar energía.
+    private readonly System.Collections.Generic.List<(int dir, float time)>
+        motionHistory = new System.Collections.Generic.List<(int, float)>();
+    private float specialCooldownUntil;
     private bool crouchPoseSent;
     private bool crouchWarned;
 
@@ -610,11 +616,14 @@ public class FighterController : MonoBehaviour
                 KickAttack();
             }
 
-            // Advance Strike (I): contraataque de KOF XV, cuesta media
-            // barra de súper. El bot lo usa a veces al cubrirse.
-            if (input.GetAdvanceDown())
+            // Habilidad (I): ya no es Advance Strike inservible.
+            // I sola lanza el poder elemental sin gastar energía;
+            // con movimiento de palanca D-S-A o A-S-D antes, sale
+            // la versión fuerte. Tampoco gasta energía.
+            RecordMotionInput();
+            if (input.GetAdvanceDown() && !isAttacking)
             {
-                TryAdvanceStrike();
+                TrySpecialAbility(HasMotionInput());
             }
 
             // K: activar apoyo. Con 3 barras de súper se gana una
@@ -930,6 +939,97 @@ public class FighterController : MonoBehaviour
         var scale = transform.localScale;
         float scaleX = Mathf.Abs(scale.x) > 0.01f ? Mathf.Abs(scale.x) : 1f;
         transform.localScale = new Vector3(scaleX, scale.y, scale.z);
+    }
+
+
+    void RecordMotionInput()
+    {
+        int dir = 0;
+        if (Input.GetKeyDown(KeyCode.S)) dir = 2;
+        else if (Input.GetKeyDown(KeyCode.D)) dir = facingRight ? 1 : 3;
+        else if (Input.GetKeyDown(KeyCode.A)) dir = facingRight ? 3 : 1;
+        if (dir == 0) return;
+        motionHistory.Add((dir, Time.time));
+        motionHistory.RemoveAll(m => Time.time - m.time > 0.8f);
+        if (motionHistory.Count > 6)
+            motionHistory.RemoveRange(0, motionHistory.Count - 6);
+    }
+
+    bool HasMotionInput()
+    {
+        // Adelante, abajo, atrás o al revés, en menos de 0.8 s.
+        for (int i = 0; i + 2 < motionHistory.Count; i++)
+        {
+            int a = motionHistory[i].dir;
+            int b = motionHistory[i + 1].dir;
+            int c = motionHistory[i + 2].dir;
+            if (b == 2 && ((a == 1 && c == 3) || (a == 3 && c == 1)))
+                return true;
+        }
+        return false;
+    }
+
+    // Habilidad elemental sin costo de energía. La versión con
+    // palanca pega más fuerte y viaja más rápido.
+    public void TrySpecialAbility(bool motionVersion)
+    {
+        if (isAttacking || Time.time < specialCooldownUntil) return;
+        specialCooldownUntil = Time.time + (motionVersion ? 2.5f : 3.5f);
+        motionHistory.Clear();
+        isRunning = false;
+        if (HasAnimator() && HasTrigger("AssistAttack"))
+            animator.SetTrigger("AssistAttack");
+        FighterSounds.PlayElementPower(data != null ? data.element : null);
+        StartCoroutine(SpecialProjectileCoroutine(motionVersion));
+        Debug.Log($"{data.displayName} usa su habilidad"
+            + (motionVersion ? " con palanca" : "") + ", sin energía.");
+    }
+
+    System.Collections.IEnumerator SpecialProjectileCoroutine(bool motionVersion)
+    {
+        isAttacking = true;
+        yield return new WaitForSeconds(0.18f);
+        var foe = Foe();
+        if (foe != null)
+        {
+            var go = new GameObject("SpecialPower");
+            float dir = facingRight ? 1f : -1f;
+            go.transform.position = transform.position
+                + new Vector3(dir * 0.8f, 0.2f, 0f);
+            go.transform.localScale = Vector3.one * (motionVersion ? 0.7f : 0.5f);
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = SpecialPowerSprite();
+            sr.color = data != null ? data.elementColor : Color.white;
+            sr.sortingOrder = 5;
+            var proj = go.AddComponent<AssistProjectile>();
+            proj.target = foe;
+            proj.attacker = transform;
+            proj.element = data != null ? data.element : null;
+            proj.damage = (motionVersion ? 110 : 70)
+                + (data != null ? data.tecnica * 3 : 0);
+            proj.speed = motionVersion ? 15f : 11f;
+        }
+        yield return new WaitForSeconds(0.25f);
+        isAttacking = false;
+    }
+
+    private static Sprite specialPowerSprite;
+    static Sprite SpecialPowerSprite()
+    {
+        if (specialPowerSprite != null) return specialPowerSprite;
+        var tex = new Texture2D(32, 32);
+        for (int y = 0; y < 32; y++)
+            for (int x = 0; x < 32; x++)
+            {
+                float d = Vector2.Distance(new Vector2(x, y), new Vector2(16, 16));
+                tex.SetPixel(x, y, d < 13f
+                    ? new Color(1f, 1f, 1f, Mathf.Clamp01((13f - d) / 5f))
+                    : Color.clear);
+            }
+        tex.Apply();
+        specialPowerSprite = Sprite.Create(tex, new Rect(0, 0, 32, 32),
+            new Vector2(0.5f, 0.5f), 32f);
+        return specialPowerSprite;
     }
 
     // Advance Strike (KOF XV): cuesta media barra de súper, absorbe
