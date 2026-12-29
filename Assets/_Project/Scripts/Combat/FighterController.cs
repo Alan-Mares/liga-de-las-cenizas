@@ -123,6 +123,11 @@ public class FighterController : MonoBehaviour
     private readonly System.Collections.Generic.List<(int dir, float time)>
         motionHistory = new System.Collections.Generic.List<(int, float)>();
     private float specialCooldownUntil;
+    // Combos: secuencia de botones en menos de 1.2 s. J puño,
+    // U patada, CJ = S+J puño bajo, CU = S+U barrida, I poder.
+    private readonly System.Collections.Generic.List<(string btn, float time)>
+        comboHistory = new System.Collections.Generic.List<(string, float)>();
+    private bool comboRunning;
     private bool crouchPoseSent;
     private bool crouchWarned;
 
@@ -604,16 +609,18 @@ public class FighterController : MonoBehaviour
                 Jump();
             }
 
-            if (input.GetLightDown() && !isAttacking)
+            if (input.GetLightDown())
             {
-                LightAttack();
+                RecordComboInput(isCrouching ? "CJ" : "J");
+                if (!isAttacking) LightAttack();
             }
 
             // Patada (U): más daño y más alcance que el puño, y vale
             // de pie, agachado y en el aire, igual que el puño.
-            if (input.GetKickDown() && !isAttacking)
+            if (input.GetKickDown())
             {
-                KickAttack();
+                RecordComboInput(isCrouching ? "CU" : "U");
+                if (!isAttacking) KickAttack();
             }
 
             // Habilidad (I): ya no es Advance Strike inservible.
@@ -621,9 +628,10 @@ public class FighterController : MonoBehaviour
             // con movimiento de palanca D-S-A o A-S-D antes, sale
             // la versión fuerte. Tampoco gasta energía.
             RecordMotionInput();
-            if (input.GetAdvanceDown() && !isAttacking)
+            if (input.GetAdvanceDown())
             {
-                TrySpecialAbility(HasMotionInput());
+                RecordComboInput("I");
+                if (!isAttacking) TrySpecialAbility(HasMotionInput());
             }
 
             // K: activar apoyo. Con 3 barras de súper se gana una
@@ -941,6 +949,68 @@ public class FighterController : MonoBehaviour
         transform.localScale = new Vector3(scaleX, scale.y, scale.z);
     }
 
+
+
+    static readonly (string[] seq, string name, int hits, int damage)[] Combos =
+    {
+        (new[] { "J", "U", "CJ" }, "Ceniza Triple", 3, 45),
+        (new[] { "J", "J", "U" }, "Remate de Ceniza", 3, 50),
+        (new[] { "J", "J", "J" }, "Triple Puño", 3, 38),
+        (new[] { "U", "U", "J" }, "Patada Giratoria", 3, 48),
+        (new[] { "CU", "J" }, "Barrida y Puño", 2, 42),
+        (new[] { "CJ", "CU" }, "Bajo Doble", 2, 40),
+        (new[] { "J", "I" }, "Puño y Poder", 2, 55),
+        (new[] { "U", "I" }, "Patada y Poder", 2, 60),
+    };
+
+    void RecordComboInput(string btn)
+    {
+        comboHistory.Add((btn, Time.time));
+        comboHistory.RemoveAll(m => Time.time - m.time > 1.2f);
+        if (comboRunning) return;
+        foreach (var combo in Combos)
+        {
+            int n = combo.seq.Length;
+            if (comboHistory.Count < n) continue;
+            bool match = true;
+            for (int i = 0; i < n; i++)
+                if (comboHistory[comboHistory.Count - n + i].btn != combo.seq[i])
+                    match = false;
+            if (!match) continue;
+            comboHistory.Clear();
+            StartCoroutine(ComboCoroutine(combo.name, combo.hits, combo.damage));
+            return;
+        }
+    }
+
+    // Remate del combo: varios golpes seguidos si el rival está
+    // cerca, el último empuja. Sin costo de energía.
+    System.Collections.IEnumerator ComboCoroutine(string comboName, int hits, int damage)
+    {
+        comboRunning = true;
+        yield return new WaitForSeconds(0.22f);
+        var foe = Foe();
+        if (foe != null && isGrounded
+            && Mathf.Abs(foe.transform.position.x - transform.position.x) < 2.4f)
+        {
+            Debug.Log($"{data.displayName}: combo {comboName} x{hits}");
+            for (int i = 0; i < hits; i++)
+            {
+                if (foe == null || foe.currentHealth <= 0) break;
+                string trig = i % 2 == 0 ? "LightAttack" : "Kick";
+                if (HasAnimator() && HasTrigger(trig)) animator.SetTrigger(trig);
+                var result = foe.TakeDamage(
+                    damage + (data != null ? data.fuerza * 2 : 0), transform);
+                if (result == HitResult.Hit) FighterSounds.PlayPunchHit();
+                else if (result == HitResult.Blocked) FighterSounds.PlayBlock();
+                if (i == hits - 1 && foe.rb != null)
+                    foe.rb.linearVelocity = new Vector2(
+                        (facingRight ? 1f : -1f) * 6f, 4f);
+                yield return new WaitForSeconds(0.16f);
+            }
+        }
+        comboRunning = false;
+    }
 
     void RecordMotionInput()
     {
