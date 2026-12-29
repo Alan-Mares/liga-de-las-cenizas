@@ -32,7 +32,12 @@ public class AssistProjectile : MonoBehaviour
         {
             var result = target.TakeDamage(damage, attacker, true);
             if (result == FighterController.HitResult.Hit)
+            {
                 FighterSounds.PlayElementPower(element, 0.55f, 0.9f);
+                var owner = attacker != null
+                    ? attacker.GetComponent<FighterController>() : null;
+                if (owner != null) owner.AddSuperMeter(0.2f);
+            }
             else if (result == FighterController.HitResult.Blocked)
                 FighterSounds.PlayBlock();
             Destroy(gameObject);

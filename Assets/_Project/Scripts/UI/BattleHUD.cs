@@ -81,13 +81,27 @@ public class BattleHUD : MonoBehaviour
         // último personaje, no hay apoyo aunque queden cargas.
         bool hasAssist = nextAssist != null;
         var bar = assistBarP1 != null ? assistBarP1 : ashBarP1;
+        bool full = fighter.assistCharges >= 3;
         if (bar != null)
-            bar.value = hasAssist ? fighter.assistMeter : 0f;
+        {
+            bar.value = !hasAssist ? 0f : full ? 1f : fighter.assistMeter;
+            // Llenas las 3 cargas, el llenado azul pasa a rojo.
+            if (bar.fillRect != null)
+            {
+                var fill = bar.fillRect.GetComponent<Image>();
+                if (fill != null)
+                    fill.color = full
+                        ? new Color(0.9f, 0.12f, 0.1f)
+                        : new Color(0.15f, 0.45f, 1f);
+            }
+        }
 
+        string circles = full
+            ? "<color=#E61F1A>●●●</color>"
+            : new string('●', fighter.assistCharges) +
+              new string('○', 3 - fighter.assistCharges);
         string label = hasAssist
-            ? "Apoyo " + nextAssist.displayName + " " +
-              new string('●', fighter.assistCharges) +
-              new string('○', 3 - fighter.assistCharges) +
+            ? "Apoyo " + nextAssist.displayName + " " + circles +
               (cooldownRemaining > 0f
                   ? $" (espera {Mathf.CeilToInt(cooldownRemaining)} s)"
                   : "")

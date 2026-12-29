@@ -641,10 +641,12 @@ public class FighterController : MonoBehaviour
                 TryActivateAssist();
             }
 
-            // Súper de equipo con P, solo si la historia lo desbloqueó
+            // Definitiva con P: la barra bajo la vida se llena
+            // pegando y con poderes; llena (3 barras) y con
+            // palanca D-S-A o A-S-D antes de P, sale la definitiva.
             if (input.GetSuperDown())
             {
-                TryTeamSuper();
+                TryUltimate(HasMotionInput());
             }
 
             // Asistencia (L): nadie la llamaba, por eso no hacía nada.
@@ -1001,7 +1003,11 @@ public class FighterController : MonoBehaviour
                 if (HasAnimator() && HasTrigger(trig)) animator.SetTrigger(trig);
                 var result = foe.TakeDamage(
                     damage + (data != null ? data.fuerza * 2 : 0), transform);
-                if (result == HitResult.Hit) FighterSounds.PlayPunchHit();
+                if (result == HitResult.Hit)
+                {
+                    FighterSounds.PlayPunchHit();
+                    AddSuperMeter(0.15f);
+                }
                 else if (result == HitResult.Blocked) FighterSounds.PlayBlock();
                 if (i == hits - 1 && foe.rb != null)
                     foe.rb.linearVelocity = new Vector2(
@@ -1044,7 +1050,7 @@ public class FighterController : MonoBehaviour
     public void TrySpecialAbility(bool motionVersion)
     {
         if (isAttacking || Time.time < specialCooldownUntil) return;
-        specialCooldownUntil = Time.time + (motionVersion ? 2.5f : 3.5f);
+        specialCooldownUntil = Time.time + 1.5f;
         motionHistory.Clear();
         isRunning = false;
         if (HasAnimator() && HasTrigger("AssistAttack"))
@@ -1159,6 +1165,45 @@ public class FighterController : MonoBehaviour
         SpendSuperMeter(3f);
         assistCharges++;
         Debug.Log($"{data.displayName} activó el apoyo: {assistCharges}/3. Pulsa L para usarlo.");
+    }
+
+
+    // Definitiva: barra llena (3) + palanca + P. Baja poco menos
+    // de la mitad de la vida, no toda, para que no esté rota.
+    public void TryUltimate(bool motionDone)
+    {
+        if (isAttacking) return;
+        if (superBars < 3)
+        {
+            Debug.Log($"Definitiva: llena la barra pegando ({superBars}/3).");
+            return;
+        }
+        if (!motionDone)
+        {
+            Debug.Log("Definitiva lista: haz D-S-A y luego P.");
+            return;
+        }
+        superBars = 0;
+        superMeter = 0f;
+        motionHistory.Clear();
+        isRunning = false;
+        FighterSounds.PlayShout(data, 0.7f);
+        FighterSounds.PlayElementPower(data != null ? data.element : null);
+        if (HasAnimator() && HasTrigger("TeamSuper"))
+            animator.SetTrigger("TeamSuper");
+        var bm = FindAnyObjectByType<BattleManager>();
+        if (bm != null) bm.HitStop(0.35f);
+        var foe = Foe();
+        if (foe != null)
+        {
+            int dmg = Mathf.RoundToInt(foe.data.maxHealth * 0.42f);
+            if (foe.TakeDamage(dmg, transform, true) == HitResult.Blocked)
+                FighterSounds.PlayBlock();
+            if (foe.rb != null)
+                foe.rb.linearVelocity = new Vector2(
+                    (facingRight ? 1f : -1f) * 9f, 7f);
+        }
+        Debug.Log($"{data.displayName} usa su DEFINITIVA.");
     }
 
     public void TryTeamSuper()

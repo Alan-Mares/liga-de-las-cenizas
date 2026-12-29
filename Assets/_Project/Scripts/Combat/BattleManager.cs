@@ -523,8 +523,61 @@ public class BattleManager : MonoBehaviour
         }
         nextAssistTime = Time.time + 10f;
 
+        // Con las 3 cargas llenas (barra roja), L llama a los dos
+        // compañeros que quedan, o al único que quede, a hacer un
+        // combo que baja poco menos de la mitad de la vida.
+        if (currentP1.assistCharges >= 3)
+        {
+            currentP1.assistCharges = 0;
+            StartCoroutine(TeamComboCoroutine(RemainingTeam(true)));
+            return;
+        }
+
         currentP1.assistCharges--;
         StartCoroutine(AssistCoroutine(assistData));
+    }
+
+
+    private IEnumerator TeamComboCoroutine(List<FighterData> mates)
+    {
+        if (mates == null || mates.Count == 0 || currentP2 == null)
+            yield break;
+        int totalDamage = Mathf.RoundToInt(currentP2.data.maxHealth * 0.42f);
+        int hitsPerMate = 4;
+        int perHit = Mathf.Max(1, totalDamage / (mates.Count * hitsPerMate));
+        foreach (var mate in mates)
+        {
+            var assist = SpawnFighter(mate, spawnP1, true, currentP2.transform);
+            if (assist == null) continue;
+            assist.InitFighter(mate, currentP2.transform, false);
+            assist.enabled = false;
+            assist.transform.position = currentP2.transform.position
+                + new Vector3(currentP2.transform.position.x
+                    > currentP1.transform.position.x ? -1.2f : 1.2f, 0f, 0f);
+            FighterSounds.PlayShout(mate);
+            var anim = assist.GetComponent<Animator>();
+            Debug.Log($"{mate.displayName} entra al combo de equipo.");
+            for (int i = 0; i < hitsPerMate; i++)
+            {
+                if (currentP2 == null || currentP2.currentHealth <= 0) break;
+                if (anim != null)
+                    anim.SetTrigger(i % 2 == 0 ? "LightAttack" : "Kick");
+                var result = currentP2.TakeDamage(perHit, assist.transform, true);
+                if (result == FighterController.HitResult.Hit)
+                    FighterSounds.PlayPunchHit();
+                else if (result == FighterController.HitResult.Blocked)
+                    FighterSounds.PlayBlock();
+                yield return new WaitForSeconds(0.18f);
+            }
+            if (assist != null) Destroy(assist.gameObject);
+            yield return new WaitForSeconds(0.15f);
+        }
+        var foeRb = currentP2 != null
+            ? currentP2.GetComponent<Rigidbody2D>() : null;
+        if (foeRb != null)
+            foeRb.linearVelocity = new Vector2(
+                currentP2.transform.position.x > currentP1.transform.position.x
+                    ? 8f : -8f, 6f);
     }
 
     private IEnumerator AssistCoroutine(FighterData assistData)
