@@ -542,7 +542,7 @@ public class BattleManager : MonoBehaviour
     {
         if (mates == null || mates.Count == 0 || currentP2 == null)
             yield break;
-        int totalDamage = Mathf.RoundToInt(currentP2.data.maxHealth * 0.42f);
+        int totalDamage = Mathf.RoundToInt(currentP2.data.maxHealth * 0.65f);
         int hitsPerMate = 4;
         int perHit = Mathf.Max(1, totalDamage / (mates.Count * hitsPerMate));
         foreach (var mate in mates)

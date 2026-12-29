@@ -1131,7 +1131,7 @@ public class FighterController : MonoBehaviour
         if (hud != null) hud.ShowKO(data.displayName + " - ¡TE AGARRÓ!");
         if (foe != null)
         {
-            int total = Mathf.RoundToInt(foe.data.maxHealth * 0.42f);
+            int total = Mathf.RoundToInt(foe.data.maxHealth * 0.65f);
             int hits = 6;
             for (int i = 0; i < hits; i++)
             {
@@ -1371,7 +1371,7 @@ public class FighterController : MonoBehaviour
         var foe = Foe();
         if (foe != null)
         {
-            int dmg = Mathf.RoundToInt(foe.data.maxHealth * 0.42f);
+            int dmg = Mathf.RoundToInt(foe.data.maxHealth * 0.65f);
             if (foe.TakeDamage(dmg, transform, true) == HitResult.Blocked)
                 FighterSounds.PlayBlock();
             if (foe.rb != null)
@@ -1467,8 +1467,10 @@ public class FighterController : MonoBehaviour
         backdashTimer = 0f;
         backdashInvulnTimer = 0f;
 
-        // Aguante reduce un poco el daño
-        int finalDamage = Mathf.Max(1, damage - data.aguante / 4);
+        // La vida baja mas lento para que el combate dure mas y
+        // sea mas entretenido: todo el daño normal va al 55%.
+        int finalDamage = Mathf.Max(1,
+            Mathf.RoundToInt((damage - data.aguante / 4) * 0.55f));
         currentHealth = Mathf.Max(0, currentHealth - finalDamage);
 
         // La barra de súper también se llena al recibir daño.
