@@ -128,6 +128,7 @@ public class FighterController : MonoBehaviour
     private readonly System.Collections.Generic.List<(string btn, float time)>
         comboHistory = new System.Collections.Generic.List<(string, float)>();
     private bool comboRunning;
+    private bool ultimateRunning;
     // Modo Definitiva estilo KOF 97: P con la barra llena lo
     // activa, el luchador brilla rojo y el rival se da cuenta.
     private float maxModeUntil;
@@ -660,7 +661,15 @@ public class FighterController : MonoBehaviour
             // definitiva sale con palanca D-S-A + I.
             if (input.GetSuperDown())
             {
-                ActivateMaxMode();
+                // P al final del combo de definitiva: si la barra
+                // está llena y la secuencia viene hecha, sale la
+                // animación de definitiva estilo KOF XV. P sola
+                // con barra llena activa el Modo Definitiva.
+                RecordComboInput("P");
+                if (!ultimateRunning && superBars >= 3 && HasUltimateCombo())
+                    StartCoroutine(UltimateCinematicCoroutine());
+                else
+                    ActivateMaxMode();
             }
 
             // Asistencia (L): nadie la llamaba, por eso no hacía nada.
@@ -1032,6 +1041,60 @@ public class FighterController : MonoBehaviour
             }
         }
         comboRunning = false;
+    }
+
+
+    // Combo de definitiva: J-J-U-I y P para cerrar. La barra
+    // llena avisa que viene; al presionar P se pone rojo y sale
+    // la animación de que te agarró la definitiva, como KOF XV.
+    bool HasUltimateCombo()
+    {
+        string[] seq = { "J", "J", "U", "I", "P" };
+        if (comboHistory.Count < seq.Length) return false;
+        for (int i = 0; i < seq.Length; i++)
+            if (comboHistory[comboHistory.Count - seq.Length + i].btn != seq[i])
+                return false;
+        return true;
+    }
+
+    System.Collections.IEnumerator UltimateCinematicCoroutine()
+    {
+        ultimateRunning = true;
+        comboHistory.Clear();
+        superBars = 0;
+        superMeter = 0f;
+        maxModeUntil = Time.time + 3f;
+        var foe = Foe();
+        var hud = FindAnyObjectByType<BattleHUD>();
+        FighterSounds.PlayShout(data, 0.9f);
+        if (hud != null) hud.ShowKO("¡DEFINITIVA!");
+        var bm = FindAnyObjectByType<BattleManager>();
+        if (bm != null) bm.HitStop(0.45f);
+        yield return new WaitForSeconds(0.7f);
+        if (hud != null) hud.ShowKO(data.displayName + " - ¡TE AGARRÓ!");
+        if (foe != null)
+        {
+            int total = Mathf.RoundToInt(foe.data.maxHealth * 0.42f);
+            int hits = 6;
+            for (int i = 0; i < hits; i++)
+            {
+                if (foe.currentHealth <= 0) break;
+                string trig = i % 2 == 0 ? "LightAttack" : "Kick";
+                if (HasAnimator() && HasTrigger(trig)) animator.SetTrigger(trig);
+                FighterSounds.PlayElementPower(
+                    data != null ? data.element : null, 0.6f, 0.8f + i * 0.08f);
+                foe.TakeDamage(total / hits, transform, true);
+                yield return new WaitForSeconds(0.22f);
+            }
+            if (foe.rb != null)
+                foe.rb.linearVelocity = new Vector2(
+                    (facingRight ? 1f : -1f) * 10f, 8f);
+        }
+        yield return new WaitForSeconds(0.6f);
+        if (hud != null) hud.ShowKO("");
+        maxModeUntil = 0f;
+        ultimateRunning = false;
+        Debug.Log($"{data.displayName}: DEFINITIVA cinematica.");
     }
 
     void RecordMotionInput()
