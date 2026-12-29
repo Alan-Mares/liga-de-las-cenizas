@@ -34,6 +34,58 @@ public class BattleHUD : MonoBehaviour
     private int lastTimerSeconds = -1;
     private int lastRound = -1;
 
+
+    private Slider superBarP1;
+    private bool barsResized;
+
+    // Barras mas grandes para que se aprecien, sin abarcar mucha
+    // pantalla, y barra de definitiva bajo la vida. Se hace en
+    // runtime para no depender de correr el Setup otra vez.
+    void EnsureBigBars()
+    {
+        if (barsResized) return;
+        barsResized = true;
+        ResizeBar(healthBarP1, 560f, 52f);
+        ResizeBar(healthBarP2, 560f, 52f);
+        var assist = assistBarP1 != null ? assistBarP1 : ashBarP1;
+        ResizeBar(assist, 460f, 34f);
+        if (assistTextP1 != null)
+            assistTextP1.fontSize = 24f;
+        if (superBarsTextP1 != null) superBarsTextP1.fontSize = 30f;
+        if (superBarsTextP2 != null) superBarsTextP2.fontSize = 30f;
+
+        var canvas = GetComponentInParent<Canvas>();
+        if (canvas == null) canvas = FindAnyObjectByType<Canvas>();
+        if (canvas == null || healthBarP1 == null) return;
+        var go = new GameObject("SuperBarP1", typeof(RectTransform),
+            typeof(Image), typeof(Slider));
+        go.transform.SetParent(canvas.transform, false);
+        var rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
+        rt.pivot = new Vector2(0f, 1f);
+        rt.anchoredPosition = new Vector2(24f, -108f);
+        rt.sizeDelta = new Vector2(560f, 18f);
+        go.GetComponent<Image>().color = new Color(0.08f, 0.06f, 0.08f, 0.8f);
+        var fillGO = new GameObject("Fill", typeof(RectTransform), typeof(Image));
+        fillGO.transform.SetParent(go.transform, false);
+        var frt = fillGO.GetComponent<RectTransform>();
+        frt.anchorMin = Vector2.zero; frt.anchorMax = Vector2.one;
+        frt.offsetMin = new Vector2(2f, 2f); frt.offsetMax = new Vector2(-2f, -2f);
+        fillGO.GetComponent<Image>().color = new Color(1f, 0.62f, 0.1f);
+        superBarP1 = go.GetComponent<Slider>();
+        superBarP1.minValue = 0f; superBarP1.maxValue = 3f;
+        superBarP1.fillRect = frt;
+        superBarP1.targetGraphic = fillGO.GetComponent<Image>();
+        superBarP1.interactable = false;
+    }
+
+    static void ResizeBar(Slider bar, float w, float h)
+    {
+        if (bar == null) return;
+        var rt = bar.GetComponent<RectTransform>();
+        if (rt != null) rt.sizeDelta = new Vector2(w, h);
+    }
+
     public void ShowKO(string text)
     {
         if (koText != null)
@@ -55,6 +107,16 @@ public class BattleHUD : MonoBehaviour
     public void UpdateFighter(FighterController fighter, bool isP1)
     {
         if (fighter == null) return;
+        EnsureBigBars();
+        if (isP1 && superBarP1 != null)
+        {
+            superBarP1.value = fighter.superBars + fighter.superMeter;
+            var fill = superBarP1.fillRect.GetComponent<Image>();
+            if (fill != null)
+                fill.color = fighter.superBars >= 3
+                    ? new Color(0.95f, 0.15f, 0.1f)
+                    : new Color(1f, 0.62f, 0.1f);
+        }
         var bar = isP1 ? healthBarP1 : healthBarP2;
         if (bar != null)
             bar.value = fighter.currentHealth;

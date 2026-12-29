@@ -46,7 +46,7 @@ public class FighterController : MonoBehaviour
     public float superMeter; // 0 a 1: llena una barra al llegar a 1
     public int assistCharges = 1; // asistencias guardadas, máx 3
     public float assistMeter; // 0 a 1: con 6 golpes se carga una asistencia
-    public const int AssistHitsPerCharge = 6;
+    public const int AssistHitsPerCharge = 4;
     public float ashMeter; // 0 a 100, comeback
     public bool hasTeamSuper; // Viene de la historia, ver sección D
     public bool isPlayerOne = true;
@@ -1088,7 +1088,7 @@ public class FighterController : MonoBehaviour
                 if (result == HitResult.Hit)
                 {
                     FighterSounds.PlayPunchHit();
-                    AddSuperMeter(0.15f);
+                    AddSuperMeter(0.25f);
                 }
                 else if (result == HitResult.Blocked) FighterSounds.PlayBlock();
                 if (i == hits - 1 && foe.rb != null)
