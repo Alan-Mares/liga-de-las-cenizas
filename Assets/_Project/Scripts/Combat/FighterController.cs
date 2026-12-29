@@ -988,11 +988,68 @@ public class FighterController : MonoBehaviour
         (new[] { "U", "I" }, "Patada y Poder", 2, 60),
     };
 
+
+    System.Collections.IEnumerator ClearKoTextLater()
+    {
+        yield return new WaitForSeconds(1.4f);
+        var hud = FindAnyObjectByType<BattleHUD>();
+        if (hud != null) hud.ShowKO("");
+    }
+
+    // Combo firma de cada personaje, solo con la definitiva
+    // activada. Secuencia, nombre, golpes y daño por golpe.
+    static readonly System.Collections.Generic.Dictionary<string,
+        (string[] seq, string name, int hits, int damage)> SignatureCombos =
+        new System.Collections.Generic.Dictionary<string,
+            (string[], string, int, int)>
+    {
+        { "Kael",   (new[] { "J", "J", "J", "U" }, "Puños de Brasa", 5, 42) },
+        { "Mira",   (new[] { "U", "J", "U", "J" }, "Danza Violeta", 5, 40) },
+        { "Ren",    (new[] { "U", "U", "CU" }, "Martillo de Tierra", 3, 70) },
+        { "Yuna",   (new[] { "CJ", "J", "I" }, "Raíces del Bosque", 4, 44) },
+        { "Dante",  (new[] { "J", "I", "J" }, "Mordida Carmesí", 4, 46) },
+        { "Sombra", (new[] { "CJ", "CJ", "U" }, "Garras de Sombra", 5, 40) },
+        { "Luna",   (new[] { "U", "CJ", "I" }, "Eclipse Lunar", 4, 48) },
+        { "Brax",   (new[] { "U", "U", "U" }, "Embiste del Minotauro", 3, 72) },
+        { "Nia",    (new[] { "J", "U", "J", "U" }, "Tormenta Kitsune", 6, 36) },
+        { "Kuro",   (new[] { "J", "CJ", "U" }, "Corte del Demonio", 4, 50) },
+        { "Aria",   (new[] { "I", "J", "I" }, "Canto de Sirena", 4, 46) },
+        { "Volkan", (new[] { "U", "CU", "U" }, "Erupción", 3, 68) },
+        { "Ivy",    (new[] { "CJ", "U", "CJ" }, "Látigo de Enredadera", 5, 38) },
+        { "Rex",    (new[] { "J", "U", "U" }, "Furia Bestial", 4, 52) },
+        { "Saya",   (new[] { "CJ", "I", "J" }, "Ventisca Kitsune", 5, 40) },
+        { "Orion",  (new[] { "I", "U", "I" }, "Juicio Celestial", 4, 50) },
+        { "Vera",   (new[] { "U", "J", "CU" }, "Prensa de Acero", 3, 66) },
+        { "Ash",    (new[] { "J", "J", "CJ" }, "Ceniza Viviente", 5, 42) },
+        { "Ember",  (new[] { "J", "I", "U" }, "Chispa Diablilla", 5, 40) },
+        { "Titan",  (new[] { "U", "CU", "CU" }, "Terremoto", 3, 74) },
+    };
+
     void RecordComboInput(string btn)
     {
         comboHistory.Add((btn, Time.time));
         comboHistory.RemoveAll(m => Time.time - m.time > 1.2f);
         if (comboRunning) return;
+        // Combo firma: ya activada la definitiva, cada personaje
+        // tiene su propia secuencia de golpes.
+        if (MaxModeActive && data != null
+            && SignatureCombos.TryGetValue(data.fighterId, out var sig)
+            && comboHistory.Count >= sig.seq.Length)
+        {
+            bool sigMatch = true;
+            for (int i = 0; i < sig.seq.Length; i++)
+                if (comboHistory[comboHistory.Count - sig.seq.Length + i].btn
+                    != sig.seq[i]) sigMatch = false;
+            if (sigMatch)
+            {
+                comboHistory.Clear();
+                var hud = FindAnyObjectByType<BattleHUD>();
+                if (hud != null) hud.ShowKO(sig.name);
+                StartCoroutine(ComboCoroutine(sig.name, sig.hits, sig.damage));
+                StartCoroutine(ClearKoTextLater());
+                return;
+            }
+        }
         foreach (var combo in Combos)
         {
             int n = combo.seq.Length;
